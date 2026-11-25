@@ -223,13 +223,23 @@ def main(snapshot, output):
         label = row["verified_sector"] or row["reported_sector"]
         key = (code, country_names[code], scheme, label, row["source_id"])
         ranked_sectors[key].append(row)
+    closeouts = read_tsv("ranked_verified_spending.tsv")
+    assert len(closeouts) == len({r["project_key"] for r in closeouts})
+    closeout_by_key = {row["project_key"]: row for row in closeouts}
     sector_coverage = []
     for (code, country, scheme, label, source), rows in sorted(ranked_sectors.items()):
         amounts = [r["archived_disbursement_usd"] for r in rows if r["archived_disbursement_usd"] != ""]
+        verified_amounts = [
+            Decimal(closeout_by_key[row["project_key"]]["usd"])
+            for row in rows if row["project_key"] in closeout_by_key
+            and closeout_by_key[row["project_key"]]["measure"] == "Total disbursed"
+        ]
         sector_coverage.append({"iso3": code, "country": country, "sector_scheme": scheme,
                                 "reported_sector": label, "source_id": source,
                                 "ranked_records": len(rows), "records_with_archived_disbursements": len(amounts),
-                                "archived_disbursed_subtotal_usd": sum(amounts) if amounts else ""})
+                                "archived_disbursed_subtotal_usd": sum(amounts) if amounts else "",
+                                "records_with_verified_closeout_disbursements": len(verified_amounts),
+                                "verified_closeout_disbursed_subtotal_usd": sum(verified_amounts) if verified_amounts else ""})
     write(output / "ranked-country-sector-coverage.csv", list(sector_coverage[0]), sector_coverage)
     exim_groups = defaultdict(list)
     for (code, country, scheme, label, source), rows in ranked_sectors.items():
@@ -278,8 +288,6 @@ def main(snapshot, output):
     finance_observations.sort(key=lambda row: (row["country"], row["sector"], row["project_key"], row["measure"]))
     write(output / "ranked-finance-observations.csv", list(finance_observations[0]), finance_observations)
     ranked_ids = {row["project_key"]: row for row in ranked if row["source_id"] == "mcc_project_costs"}
-    closeouts = read_tsv("ranked_verified_spending.tsv")
-    assert len(closeouts) == len({r["project_key"] for r in closeouts})
     closeout_rows = []
     for r in closeouts:
         project = ranked_ids[r["project_key"]]
