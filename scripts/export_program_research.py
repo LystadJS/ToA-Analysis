@@ -61,6 +61,8 @@ def main(snapshot, output):
     mcc_projects, mcc_url = mcc_cash()
     spending = read_tsv("verified_spending.tsv")
     findings = read_tsv("reviewed_findings.tsv")
+    live_findings = read_tsv("ranked_live_findings.tsv")
+    live_keys = {r["project_key"] for r in live_findings}
     profiles, ranked, catalogues, reports, observations = [], [], [], [], []
     payments = []
     for code, profile in data["profiles"].items():
@@ -102,12 +104,17 @@ def main(snapshot, output):
             ranked.append({"country": country_names[code], **p,
                            "archived_disbursement_usd": paid, "disbursement_period": period,
                            "disbursement_source": paid_url, "reported_dac_sectors": sector,
-                           "live_review": "Pending direct research"})
+                           "live_review": "Live evidence recorded; further review open" if p["project_key"] in live_keys else "Pending direct research"})
         catalogues.extend(review["searches"])
         reports.extend(review["reports"])
     assert len(profiles) == len(matches) == len({r["project_id"] for r in profiles})
     assert len(ranked) == len({(r["iso3"], r["project_key"]) for r in ranked})
     assert len(catalogues) == 6 * len(ranked)
+    by_key = {row["project_key"]: row for row in ranked if row["project_key"] in live_keys}
+    assert len(by_key) == len(live_keys)
+    joined_live = [{"iso3": by_key[row["project_key"]]["iso3"],
+                    "country": by_key[row["project_key"]]["country"],
+                    "title": by_key[row["project_key"]]["title"], **row} for row in live_findings]
     assert len(payments) == len(spending)
     assert len(observations) == len(findings)
     output.mkdir(parents=True, exist_ok=True)
@@ -129,6 +136,7 @@ def main(snapshot, output):
                             "verified_disbursed_subtotal_usd": sum(Decimal(p["usd"]) for p in candidates) if candidates else ""})
     write(output / "country-sector-spending.csv", list(sector_rows[0]), sector_rows)
     write(output / "reviewed-live-findings.csv", list(observations[0]), observations)
+    write(output / "ranked-live-findings.csv", list(joined_live[0]), joined_live)
     print(f"{len(profiles)} country-profile program records, {len(ranked)} ranked records, {len(catalogues)} archived searches")
 
 
