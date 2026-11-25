@@ -231,6 +231,24 @@ def main(snapshot, output):
                                 "ranked_records": len(rows), "records_with_archived_disbursements": len(amounts),
                                 "archived_disbursed_subtotal_usd": sum(amounts) if amounts else ""})
     write(output / "ranked-country-sector-coverage.csv", list(sector_coverage[0]), sector_coverage)
+    exim_groups = defaultdict(list)
+    for (code, country, scheme, label, source), rows in ranked_sectors.items():
+        if source == "exim":
+            for row in rows:
+                exim_groups[code, country, scheme, label, row["exim_instrument"]].append(row)
+    exim_totals = []
+    for (code, country, scheme, label, instrument), rows in sorted(exim_groups.items()):
+        values = [
+            Decimal(row["exim_disbursed_or_shipped_usd"])
+            for row in rows if row["exim_disbursed_or_shipped_usd"] != ""
+        ]
+        exim_totals.append({
+            "iso3": code, "country": country, "sector_scheme": scheme, "sector": label,
+            "instrument": instrument, "ranked_deals": len(rows),
+            "deals_with_reported_value": len(values), "deals_with_nonzero_value": sum(bool(value) for value in values),
+            "archived_disbursed_or_shipped_usd": sum(values) if values else "",
+        })
+    write(output / "exim-country-sector-disbursed-or-shipped.csv", list(exim_totals[0]), exim_totals)
     write(output / "catalogue-search-trail.csv", list(catalogues[0]), catalogues)
     write(output / "archived-evaluation-reports.csv", list(reports[0]), reports)
     write(output / "verified-project-spending.csv", list(payments[0]), payments)
