@@ -246,17 +246,31 @@ def main(snapshot, output):
         if source == "exim":
             for row in rows:
                 exim_groups[code, country, scheme, label, row["exim_instrument"]].append(row)
+    exim_reconciliation = {row["project_key"]: row for row in read_tsv("exim-fy26-q3-reconciliation.tsv")}
     exim_totals = []
     for (code, country, scheme, label, instrument), rows in sorted(exim_groups.items()):
         values = [
             Decimal(row["exim_disbursed_or_shipped_usd"])
             for row in rows if row["exim_disbursed_or_shipped_usd"] != ""
         ]
+        changes = []
+        for row in rows:
+            revision = exim_reconciliation.get(row["project_key"])
+            if revision:
+                assert row["locator"].split(" / ")[-1] == revision["unique_identifier"]
+                prior = Decimal(revision["pinned_disbursed_or_shipped_usd"])
+                assert prior == Decimal(row["exim_disbursed_or_shipped_usd"])
+                current = Decimal(revision["fy26_q3_disbursed_or_shipped_usd"])
+                if current != prior:
+                    changes.append(current - prior)
         exim_totals.append({
             "iso3": code, "country": country, "sector_scheme": scheme, "sector": label,
             "instrument": instrument, "ranked_deals": len(rows),
             "deals_with_reported_value": len(values), "deals_with_nonzero_value": sum(bool(value) for value in values),
             "archived_disbursed_or_shipped_usd": sum(values) if values else "",
+            "fy26_q3_deals_with_revised_value": len(changes),
+            "fy26_q3_change_usd": sum(changes) if values else "",
+            "fy26_q3_disbursed_or_shipped_usd": sum(values) + sum(changes) if values else "",
         })
     write(output / "exim-country-sector-disbursed-or-shipped.csv", list(exim_totals[0]), exim_totals)
     write(output / "catalogue-search-trail.csv", list(catalogues[0]), catalogues)
