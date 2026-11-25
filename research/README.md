@@ -20,3 +20,15 @@ Live search was undertaken on 25 November 2026 using programme names, country, i
 - Expand direct live follow-up and sector mapping to ranked programmes and deals. Review local implementing agencies, closeout audits and independent literature even where the six archived catalogues produced no qualifying result.
 
 The ranked appendix now includes 55 net MCC disbursement subtotals from the pinned FY2004–13 transaction archive, reconciled against the exact compact project ID and ranked obligation amount, plus 53 confirmed Pacific Aid Map disbursement totals. These are archived coverage amounts. Later actuals outside those sources need separate reconciliation.
+
+## November 2026 MCC IATI transaction pass
+
+The [FY26 Q4 MCC open-data release](https://catalog.data.gov/dataset/mcc-country-program-data-fy26q4-september) was retrieved through the IATI bulk cache. The manifest pins all 32 country XML files to their exact November 16 generation timestamp and SHA-256. The export reconciles 24 profile mappings and 55 historical ranked project IDs to parent projects and their direct transaction-bearing activities. It sums signed USD type 3 disbursements, excluding obligations and avoiding parent-child double counting. Publisher references can repeat with different amounts. Repeated references and exact same-reference/date/amount rows are counted in the output for review, with published rows retained.
+
+Rebuild after obtaining the manifest's exact XML files under `data/cache/mcc-iati/ISO3.xml`:
+
+```sh
+python scripts/export_mcc_iati.py data/cache/mcc-iati artifacts/program-research
+```
+
+Use the IATI-only country-sector file for sector subtotals on that basis. Never add its subtotals to the closeout-based sector file or to the historical ranked archive. The comparison export exposes differences in reported amounts and timing without assigning an unverified cause. Across the two scopes several project IDs recur, so never sum the profile and ranked views together. This financial pass does not close the live outcomes review.
