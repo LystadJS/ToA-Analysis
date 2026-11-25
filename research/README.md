@@ -14,8 +14,7 @@ Live search was undertaken on 25 November 2026 using programme names, country, i
 
 ## Open verification work
 
-- Confirm exact scope of the Benin monitoring record before using the separate off-grid evaluation as evidence.
-- Review Gambia power operations progress beyond the monitoring plan and Solomon Islands tourism leases or investment milestones.
+- Obtain the Gambia indicator PDF or an archived copy to verify outage measures. Check for Solomon Islands tourism financial close or operating milestones.
 - Inspect the full Malawi environment evaluation and avoid double-counting compact-level indicators with its project rows.
 - Reconcile more closeout expenditures, especially Côte d’Ivoire, Ghana II, Liberia, Morocco II, Namibia, Niger, Senegal and El Salvador II.
 - Expand direct live follow-up and sector mapping to ranked programmes and deals. Review local implementing agencies, closeout audits and independent literature even where the six archived catalogues produced no qualifying result.
