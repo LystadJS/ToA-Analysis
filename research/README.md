@@ -19,3 +19,5 @@ Live search was undertaken on 25 November 2026 using programme names, country, i
 - Inspect the full Malawi environment evaluation and avoid double-counting compact-level indicators with its project rows.
 - Reconcile more closeout expenditures, especially Côte d’Ivoire, Ghana II, Liberia, Morocco II, Namibia, Niger, Senegal and El Salvador II.
 - Expand direct live follow-up and sector mapping to ranked programmes and deals. Review local implementing agencies, closeout audits and independent literature even where the six archived catalogues produced no qualifying result.
+
+The ranked appendix now includes 55 net MCC disbursement subtotals from the pinned FY2004–13 transaction archive, reconciled against the exact compact project ID and ranked obligation amount, plus 53 confirmed Pacific Aid Map disbursement totals. These are archived coverage amounts. Later actuals outside those sources need separate reconciliation.

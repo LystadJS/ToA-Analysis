@@ -3,6 +3,7 @@
 import argparse
 import base64
 import csv
+from hashlib import file_digest
 from collections import defaultdict
 from decimal import Decimal
 import json
@@ -21,6 +22,33 @@ def write(path, columns, rows):
         writer.writerows(rows)
 
 
+def mcc_cash():
+    with Path("data/evaluation_sources.tsv").open() as stream:
+        source = next(r for r in csv.DictReader(stream, delimiter="\t") if r["source_id"] == "mcc_project_costs")
+    path = Path("data/cache", source["file_name"])
+    with path.open("rb") as stream:
+        if file_digest(stream, "sha256").hexdigest() != source["sha256"]:
+            raise ValueError("MCC finance archive checksum mismatch")
+    projects = defaultdict(list)
+    with path.open(newline="", encoding="utf-8-sig") as stream:
+        for row in csv.DictReader(stream):
+            if row["Fund"] == "Compact" and row["ProjectID"] not in ("", "NA"):
+                projects[f"mcc:{row['CountryID']}:{row['ProjectID']}"].append(row)
+    return projects, source["download_url"]
+
+
+def mcc_paid(rows, ranked_cents):
+    def amounts(field):
+        return [Decimal(row[field].replace(",", "")) for row in rows if row[field] not in ("", "NA")]
+
+    assert round(sum(amounts("Obligation")) * 100) == Decimal(str(ranked_cents))
+    paid = amounts("Disbursement")
+    years = sorted({row["FY"].strip() for row in rows if row["Disbursement"] not in ("", "NA")})
+    sectors = sorted({row["DACName"] for row in rows if row["DACName"] not in ("", "NULL", "NA")})
+    return (sum(paid) if paid else "", " to ".join([years[0], years[-1]]) if years else "",
+            " | ".join(sectors))
+
+
 def main(snapshot, output):
     data = json.loads(snapshot.read_text())
     country_names = {r["iso3"]: r["name"] for r in data["countries"]}
@@ -30,6 +58,7 @@ def main(snapshot, output):
         with Path("research", name).open() as stream:
             return list(csv.DictReader(stream, delimiter="\t"))
 
+    mcc_projects, mcc_url = mcc_cash()
     spending = read_tsv("verified_spending.tsv")
     findings = read_tsv("reviewed_findings.tsv")
     profiles, ranked, catalogues, reports, observations = [], [], [], [], []
@@ -64,8 +93,15 @@ def main(snapshot, output):
         review = decode(data["evaluations"][code])
         for p in review["programs"]:
             cash = p["measure"] == "Cumulative confirmed U.S. disbursements for this named Pacific Aid Map activity"
+            paid, period, sector, paid_url = "", "", "", ""
+            if p["source_id"] == "mcc_project_costs":
+                paid, period, sector = mcc_paid(mcc_projects[p["project_key"]], p["amount_cents"])
+                paid_url = mcc_url
+            elif cash:
+                paid, period, paid_url = Decimal(str(p["amount_cents"])) / 100, f"Through {p['year']}", p["citation"]
             ranked.append({"country": country_names[code], **p,
-                           "archived_disbursement_usd": Decimal(p["amount_cents"]) / 100 if cash else "",
+                           "archived_disbursement_usd": paid, "disbursement_period": period,
+                           "disbursement_source": paid_url, "reported_dac_sectors": sector,
                            "live_review": "Pending direct research"})
         catalogues.extend(review["searches"])
         reports.extend(review["reports"])
