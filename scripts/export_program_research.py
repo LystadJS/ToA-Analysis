@@ -5,7 +5,7 @@ import base64
 import csv
 from hashlib import file_digest
 import gzip
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -178,11 +178,26 @@ def main(snapshot, output):
                            "sector_scheme": scheme, "reported_sector": labels, "source_sector_code": sector_code,
                            "archived_disbursement_usd": paid, "disbursement_period": period,
                            "disbursement_source": paid_url, "reported_dac_sectors": sector,
-                           "live_review": "Live evidence recorded; further review open" if p["project_key"] in live_keys else "Pending direct research"})
+                           "live_review": ""})
         catalogues.extend(review["searches"])
         reports.extend(review["reports"])
     assert len(profiles) == len(matches) == len({r["project_id"] for r in profiles})
     assert len(ranked) == len({(r["iso3"], r["project_key"]) for r in ranked})
+    key_counts = Counter(row["project_key"] for row in ranked)
+    qualified_keys = {
+        (row["iso3"], row["project_key"]): f'{row["project_key"]}:{row["iso3"]}'
+        for row in ranked if key_counts[row["project_key"]] > 1
+    }
+    for rows in (ranked, catalogues, reports):
+        for row in rows:
+            identity = (row["iso3"], row["project_key"])
+            row["project_key"] = qualified_keys.get(identity, row["project_key"])
+    assert len(ranked) == len({row["project_key"] for row in ranked})
+    for row in ranked:
+        row["live_review"] = (
+            "Live evidence recorded; further review open"
+            if row["project_key"] in live_keys else "Pending direct research"
+        )
     assert len(catalogues) == 6 * len(ranked)
     assert len(corrections) == sum(bool(r["verified_other_location"]) for r in ranked)
     assert len(corrected_sectors) == sum(bool(r["verified_sector"]) for r in ranked)
