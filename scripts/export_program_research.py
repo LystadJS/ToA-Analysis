@@ -169,7 +169,12 @@ def main(snapshot, output):
                 labels = "Unclassified in the matched source"
             correction = corrections.get(p["project_key"])
             sector_correction = corrected_sectors.get(p["project_key"])
+            exim_record = exim[p["locator"].split(" / ", 1)[1]] if p["source_id"] == "exim" else {}
             ranked.append({"country": country_names[code], **p,
+                           "exim_primary_exporter": exim_record.get("Primary Exporter", ""),
+                           "exim_primary_lender": exim_record.get("Primary Lender", ""),
+                           "exim_instrument": exim_record.get("Program", ""),
+                           "exim_disbursed_or_shipped_usd": exim_record.get("Disbursed/Shipped Amount", ""),
                            "verified_other_location": correction["verified_location"] if correction else "",
                            "verified_location_iso3": correction["verified_iso3"] if correction else "",
                            "location_source": correction["source"] if correction else "",
