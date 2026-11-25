@@ -16,15 +16,17 @@ Open **U.S. contributors** for a ranked dollar and share breakdown and a selecte
 
 The **Results** tab ranks up to five identifiable U.S.-linked programs or financing deals per country and shows the published post-completion evidence. Each program lists the financing basis, search status and sources. Evaluation charts preserve the original units, the comparison group and inconclusive findings. Country downloads include the full search trail. [Evaluation coverage and ranking rules](docs/Evaluation-review.md)
 
+Open **Program research** to browse ranked deals, project findings and citations, sector spending, and catalogue searches for the selected country or all countries. Search by project name or identifier, filter by sector, or select an identifier to open its findings. The charts follow the active dataset and filters. See the [research methods and spending definitions](research/README.md).
+
 The EXIM measure includes a paginated list of named, approved, noncancelled authorizations, with original deal and authorization IDs. The Results rankings consolidate repeat authorizations under each deal before ranking. Contributor shares use the disclosed total for the selected measure, recipient scope and year from the same series.
 
-To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and run:
+To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and Python 3.11 or newer and run:
 
 ```bash
 scripts/build-atlas.sh
 ```
 
-The output is `artifacts/Trade-over-Aid-Atlas.html`. The initial build downloads locked JavaScript packages and a checksum-verified Natural Earth release. Subsequent readers only need the HTML. The map and country profiles describe documented financial engagement. The underlying sources provide program-specific evidence about outcomes and do not establish diplomatic influence.
+The output is `artifacts/Trade-over-Aid-Atlas.html`. The initial build downloads locked JavaScript packages and a checksum-verified Natural Earth release. The build regenerates the research tables from pinned inputs. To include the supplemental MCC IATI tables, first place the checksum-pinned XML files under `data/cache/mcc-iati/` as described in the [research guide](research/README.md). Subsequent readers only need the HTML. The map and country profiles describe documented financial engagement. The underlying sources provide program-specific evidence about outcomes and do not establish diplomatic influence.
 
 ## U.S. country relationships and annual contributions
 

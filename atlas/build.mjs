@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { access, readFile, writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,25 @@ await mkdir(cache, { recursive: true });
 const snapshot = JSON.parse(
   await readFile(path.join(cache, 'snapshot.json'), 'utf8'),
 );
+const root = path.resolve(here, '..');
+const python = process.env.TOA_PYTHON || 'python3';
+const researchDir = await mkdtemp(path.join(cache, 'research-'));
+try {
+  const snapshotPath = path.join(cache, 'snapshot.json');
+  const runExport = (script, ...args) => execFileSync(
+    python, [path.join(root, 'scripts', script), ...args],
+    { stdio: 'inherit', cwd: root },
+  );
+  runExport('export_program_research.py', snapshotPath, researchDir);
+  const iatiCache = path.join(root, 'data/cache/mcc-iati');
+  if (await access(iatiCache).then(() => true, () => false))
+    runExport('export_mcc_iati.py', iatiCache, researchDir);
+  snapshot.programResearch = JSON.parse(execFileSync(python, [
+    path.join(root, 'scripts/atlas_research_data.py'), researchDir,
+  ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+} finally {
+  await rm(researchDir, { recursive: true, force: true });
+}
 const geoFile = path.join(cache, 'map-units.geojson');
 const digest =
   'b8d421aca6e9e08e8cdf09cc26af111cc3e0deba4fe915611d58ade71e8a4db0';

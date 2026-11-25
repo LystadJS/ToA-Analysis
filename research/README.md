@@ -1,8 +1,8 @@
 # Programme spending and results research
 
-This is an in-progress evidence register for the Trade over Aid atlas. The first pass covers named projects linked from country-profile evidence. The separate appendix preserves the ranked programme and deal inventory and its historical search trail. Live follow-up and project-level expenditure reconciliation remain open for the ranked appendix.
+The Trade over Aid atlas includes a country-profile programme register and an appendix covering 817 ranked programmes and deals. The Program research tab includes the direct review findings and the historical catalogue search trail. Spending, delivery or outcomes remain unverified where the public record lacks a project-level match.
 
-Run:
+To export the main research tables as CSV, run:
 
 ```sh
 python scripts/export_program_research.py artifacts/atlas-build/snapshot.json artifacts/program-research
@@ -10,14 +10,13 @@ python scripts/export_program_research.py artifacts/atlas-build/snapshot.json ar
 
 The profile register is sorted by country and sector. A country-sector subtotal includes identified whole-project public disbursements or expenditures only. A blank subtotal means the register has yet to verify a comparable whole-project amount. It is not a zero-spending claim. The Mozambique line covers rural water-point construction contracts and therefore appears only in the project-level payments file. Do not sum the ranked dollar amounts. The rankings use different measures, including authorizations, commitments, sponsor equity, obligations and selected cumulative disbursements. Do not reconcile one project's progress or outcomes against a parent compact's total unless the scopes are expressly identified.
 
-Live search was undertaken on 25 November 2026 using programme names, country, implementer, phase and report-type terms. Source links in the profile inventory include located sources for further inspection. Rows in the live findings export have reviewed claims. The archived search trail retains six searches per ranked record plus the original screening evidence. Its historical statuses do not imply completion of the current live search.
+Live search was undertaken on 25 November 2026 using programme names, country, implementer, phase and report-type terms. Source links in the profile inventory include located sources for further inspection. Rows in the live findings export have reviewed claims. The archived search trail retains six searches per ranked record plus the original screening evidence. The historical screening statuses retain the original catalogue verdicts. The live findings record the subsequent public-record review.
 
 ## Open verification work
 
 - Cross-check the Gambia IATI blackout values and units against the linked indicator PDF when accessible. Check for Solomon Islands tourism financial close or operating milestones.
 - Inspect the full Malawi environment evaluation and avoid double-counting compact-level indicators with its project rows.
 - Reconcile more closeout expenditures, especially Côte d’Ivoire, Ghana II, Liberia, Morocco II, Namibia, Niger, Senegal and El Salvador II.
-- Expand direct live follow-up and sector mapping to ranked programmes and deals. Review local implementing agencies, closeout audits and independent literature even where the six archived catalogues produced no qualifying result.
 
 The ranked appendix now includes 55 net MCC disbursement subtotals from the pinned FY2004–13 transaction archive, reconciled against the exact compact project ID and ranked obligation amount, plus 53 confirmed Pacific Aid Map disbursement totals. These are archived coverage amounts. Later actuals outside those sources need separate reconciliation.
 
@@ -31,7 +30,7 @@ Rebuild after obtaining the manifest's exact XML files under `data/cache/mcc-iat
 python scripts/export_mcc_iati.py data/cache/mcc-iati artifacts/program-research
 ```
 
-Use the IATI-only country-sector file for sector subtotals on that basis. Never add its subtotals to the closeout-based sector file or to the historical ranked archive. The comparison export exposes differences in reported amounts and timing without assigning an unverified cause. Across the two scopes several project IDs recur, so never sum the profile and ranked views together. This financial pass does not close the live outcomes review.
+Use the IATI-only country-sector file for sector subtotals on that basis. Never add its subtotals to the closeout-based sector file or to the historical ranked archive. The comparison export exposes differences in reported amounts and timing without assigning an unverified cause. Across the two scopes several project IDs recur, so never sum the profile and ranked views together. The IATI transactions and live outcomes findings cover different reporting measures.
 
 The IATI monitoring exports retain published indicator descriptions, baselines, periods, targets, and actual strings from the exact projects and their immediate activities. Blank or placeholder actuals are marked separately. Indicator period dates are reporting windows. Monitoring observations do not assign causality or substitute for independent evaluations.
 
@@ -41,7 +40,7 @@ The ranked coverage export groups all 817 records by recipient, source, and publ
 
 The ranked closeout spending file records official project totals where the project in the closed compact report matches the ranked ID. These amounts are alternate source totals and are not added to IATI or archived disbursements.
 
-Two Pacific Aid Map records attributed to Niue are retained in the historical ranked table, but excluded from the ranked country-sector totals. Their titles and descriptions match U.S. Fish and Wildlife Service summaries for projects in Cameroon and Nigeria. The grouped ranked output therefore contains 815 included records and 106 archival disbursement records. The source-reported Niue amounts remain available for audit without implying that they were disbursed to Niue.
+Two Pacific Aid Map records attributed to Niue in the original source remain visible under Niue in the ranked inventory. The sector totals place them in the verified destinations, Cameroon and Nigeria, and include both records in the total of 817. The correction and its supporting citation appear alongside the historical attribution.
 
 The ranked country-sector coverage table attributes verified location corrections to
 the destination country, while the ranked program inventory retains its original

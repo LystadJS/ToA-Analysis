@@ -1,3 +1,4 @@
+import { mountProgramResearch } from './program-research.js';
 import { talkingPoints } from './talking-points.js';
 import { evaluationReview, reviewSources } from './evaluations.js';
 import { countryProfile } from './profile.js';
@@ -42,7 +43,7 @@ const state = {
   query: '',
   page: 0,
 };
-const tabs = ['Overview', 'U.S. contributors', 'Funding', 'Results', 'Programs', 'Trade context'];
+const tabs = ['Overview', 'U.S. contributors', 'Funding', 'Results', 'Programs', 'Program research', 'Trade context'];
 const icons = {
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
   pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -603,6 +604,7 @@ function overview() {
   return `<section class="briefing" aria-labelledby="talking-points-heading">
     <h3 id="talking-points-heading">Talking points</h3><ul>${pointsHtml}</ul>
   </section>${chartHtml}
+  <p><button class="linkBtn" data-jump="Program research">Explore project findings and sector spending →</button></p>
   <details class="briefing-details"><summary>Country relationships and finance context</summary>
     ${countryProfile(snap.profiles[state.code], localContributions)}${contributorPreview(localContributions)}
     <div class="overviewGrid">${equity()}${featured()}${paymentsOverview()}</div>
@@ -755,6 +757,10 @@ function renderEvidence() {
     .forEach((b) =>
       b.setAttribute('aria-current', String(b.dataset.tab === state.tab)),
     );
+  if (state.tab === 'Program research') {
+    mountProgramResearch($('evidence'), snap.programResearch, countries.get(state.code));
+    return;
+  }
   $('evidence').innerHTML =
     state.tab === 'Overview'
       ? overview()

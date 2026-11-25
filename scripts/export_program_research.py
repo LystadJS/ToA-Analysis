@@ -104,6 +104,73 @@ def sector_label(row, programs, by_locator, exim, pacific):
                                      x.strip().lower() not in {"na", "n/a", "null", "redacted", "unknown"}})), code
 
 
+def export_exim_deal_rows(ranked, output):
+    with Path("data/research_sources.tsv").open(encoding="utf-8") as stream:
+        source, = csv.DictReader(stream, delimiter="\t")
+    path = Path("data/cache", source["file_name"])
+    if not path.is_file():
+        return
+    with path.open("rb") as stream:
+        if file_digest(stream, "sha256").hexdigest() != source["sha256"]:
+            raise ValueError("EXIM FY2026 Q3 archive checksum mismatch")
+
+    by_id = {}
+    approved = defaultdict(list)
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            identifier = row["Unique Identifier"]
+            if identifier in by_id:
+                raise ValueError(f"Duplicate EXIM authorization identifier: {identifier}")
+            by_id[identifier] = row
+            if row["Decision"] == "Approved" and row["Deal Cancelled"] == "No":
+                approved[row["Deal Number"]].append(row)
+
+    def amount(row):
+        return Decimal(row["Disbursed/Shipped Amount"].replace(",", ""))
+
+    audit = []
+    groups = defaultdict(list)
+    for project in ranked:
+        if project["source_id"] != "exim":
+            continue
+        deal, identifier = project["locator"].split(" / ", 1)
+        selected = by_id[identifier]
+        assert selected["Deal Number"] == deal
+        rows = approved[deal]
+        selected_amount = amount(selected)
+        deal_amount = sum(map(amount, rows)) if rows else None
+        audit.append({
+            "project_key": project["project_key"], "country": project["country"],
+            "ranked_sector": project["reported_sector"], "deal_number": deal,
+            "selected_identifier": identifier, "official_deal_number": selected["Deal Number"],
+            "official_decision": selected["Decision"], "official_cancelled": selected["Deal Cancelled"],
+            "approved_noncancelled_rows": len(rows),
+            "included_identifiers": " ".join(sorted(r["Unique Identifier"] for r in rows)),
+            "selected_row_disbursed_or_shipped_usd": selected_amount,
+            "sum_of_deal_rows_disbursed_or_shipped_usd": deal_amount,
+            "difference_usd": deal_amount - selected_amount if rows else None,
+        })
+        group = (project["iso3"], project["country"], project["reported_sector"], project["exim_instrument"])
+        groups[group].append((selected_amount, deal_amount))
+
+    sector = []
+    for (code, country, label, instrument), values in sorted(groups.items()):
+        comparable = [(selected, total) for selected, total in values if total is not None]
+        selected_total = sum(pair[0] for pair in comparable)
+        deal_total = sum(pair[1] for pair in comparable)
+        sector.append({
+            "iso3": code, "country": country, "ranked_sector": label, "instrument": instrument,
+            "ranked_deals": len(values), "comparable_deals": len(comparable),
+            "excluded_deals": len(values) - len(comparable),
+            "selected_row_subtotal_usd": selected_total if comparable else None,
+            "deal_rows_subtotal_usd": deal_total if comparable else None,
+            "difference_usd": deal_total - selected_total if comparable else None,
+        })
+
+    write(output / "exim-fy26-q3-deal-row-audit.csv", list(audit[0]), audit)
+    write(output / "exim-fy26-q3-deal-row-country-sector.csv", list(sector[0]), sector)
+
+
 def main(snapshot, output):
     data = json.loads(snapshot.read_text())
     country_names = {r["iso3"]: r["name"] for r in data["countries"]}
@@ -273,6 +340,7 @@ def main(snapshot, output):
             "fy26_q3_disbursed_or_shipped_usd": sum(values) + sum(changes) if values else "",
         })
     write(output / "exim-country-sector-disbursed-or-shipped.csv", list(exim_totals[0]), exim_totals)
+    export_exim_deal_rows(ranked, output)
     write(output / "catalogue-search-trail.csv", list(catalogues[0]), catalogues)
     write(output / "archived-evaluation-reports.csv", list(reports[0]), reports)
     write(output / "verified-project-spending.csv", list(payments[0]), payments)

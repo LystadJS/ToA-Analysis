@@ -1095,3 +1095,17 @@ footer { border-top: 1px solid #c1a783; color: #667085; }
   .briefing-chart-scroll { overflow-x: auto; }
   .briefing-chart img { min-width: 630px; }
 }
+
+.research-controls,.research-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.9rem;margin-block:1rem}
+.research-controls label{display:grid;gap:.35rem;align-content:start}
+.research-controls select,.research-controls input{font:inherit;width:100%;min-width:0;padding:.45rem;border:1px solid currentColor;border-radius:.25rem;color:inherit;background:var(--paper,#fff)}
+.research-figure{margin:0;padding:.75rem;border:1px solid var(--line,#d9dde2);border-radius:.3rem}
+.research-figure figcaption{font-weight:700;margin-bottom:.6rem}
+.research-figure ul{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.research-figure li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .6rem;font-size:.83rem}
+.research-value{font-variant-numeric:tabular-nums}
+.research-track{grid-column:1/-1;height:.32rem;background:#dce4ea}
+.research-track i{display:block;height:100%;background:#2b6985}
+.research-track .negative{background:#a04739}
+.research-panel td{min-width:7rem;max-width:35rem;white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.research-panel td:nth-child(n+2){width:max-content}

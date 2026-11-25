@@ -258,6 +258,29 @@ def run(path):
         assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not [url for url in network if not url.startswith("data:")], network
         assert not errors, errors
+        tab("Program research")
+
+        def research(control):
+            return node(f'[data-research="{control}"]')
+
+        research("scope").select_option("all")
+        expect(research("status")).to_contain_text("817 records")
+        research("next").click()
+        expect(research("status")).to_contain_text("21–40")
+        research("query").fill("AP088920XA")
+        research("results").locator("[data-project-search]").first.click()
+        expect(research("dataset")).to_have_value("ranked-live-findings")
+        expect(research("results")).to_contain_text("787")
+        expect(research("results").locator('a[href^="https:"]').first).to_be_visible()
+        research("query").clear()
+        research("dataset").select_option("catalogue-search-trail")
+        expect(research("status")).to_contain_text("4,902")
+        research("dataset").select_option("ranked-country-sector-coverage")
+        expect(research("charts").locator("figure").last).to_be_visible()
+        research("sector").select_option(index=1)
+        expect(research("results").locator("tbody tr").first).to_be_visible()
+        assert not errors, errors
+
         mobile.close()
         context.close()
         browser.close()
