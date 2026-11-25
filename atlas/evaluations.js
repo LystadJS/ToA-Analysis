@@ -68,22 +68,42 @@ const fundingDirection = {
   moz: 'Program budget for the documented intervention.',
 };
 
+export function projectStudies(review, findings, catalogue) {
+  const cards = new Map();
+  function add(project, html) {
+    if (!cards.has(project)) cards.set(project,[]);
+    cards.get(project).push(html);
+  }
+  for (const report of review.reports) {
+    const program = review.programs.find(p => p.project_key === report.project_key);
+    add(program.title,renderReport(report,review.findings,catalogue));
+  }
+  for (const item of findings.studies) {
+    add(item.title,`<article class="studyNote"><strong>${esc(item.evidence_type)}</strong>
+      <p>${esc(item.finding)}</p><p class="hint">${esc(item.scope)}</p>${safeLink(item.url,'Study source')}</article>`);
+  }
+  const monitored = findings.reported.length ? `<details class="disclosure"><summary>Reported project results</summary>
+    ${findings.reported.map(r => `<article class="studyNote"><strong>${esc(r.title)}</strong><p class="hint">${esc(r.evidence_type)}</p>
+      <p>${esc(r.finding)}</p><p class="hint">${esc(r.scope)}</p>${safeLink(r.url,'Project source')}</article>`).join('')}</details>` : '';
+  const studies = [...cards].map(([title,reports]) => `<section class="studyCard"><h3>${esc(title)}</h3>${reports.join('')}</section>`).join('');
+  return (studies || '<p class="emptymsg">No directly matched project evaluation is displayed for this country. The search records below give the documented coverage.</p>') + monitored;
+}
+
 export function evaluationReview(review, country, options, catalogue) {
   const programs = review.programs;
   const verified = programs.filter(p => p.status==='Post-completion evaluation found').length;
   const pick = options.map(c=>`<option value="${esc(c.iso3)}">${esc(c.name)}</option>`).join('');
   const cards = programs.map(p => {
-    const reports=review.reports.filter(r=>r.project_key===p.project_key);
-    return `<details class="evalProgram" data-rank="${p.rank}" ${reports.length?'open':''}><summary>
+    return `<details class="evalProgram" data-rank="${p.rank}"><summary>
       <span class="evalNumber">${p.rank}</span><span class="evalIdentity"><strong>${esc(p.title)}</strong><small>${esc(p.organization)}</small><span class="evalStatus ${p.status==='Post-completion evaluation found'?'verified':''}">${esc(p.status)}</span></span>
       <span class="evalMoney">${money(p.amount_cents/100)}</span></summary><div class="evalBody"><p class="evalBasis">${esc(p.measure)}${p.year?' · '+p.year:''}</p>
       <p class="hint">${esc(fundingDirection[p.source_id])} ${safeLink(p.citation,'Financing source')}</p>
-      ${p.screening_note ? `<p>${esc(p.screening_note)} ${safeLink(p.screening_url,'Screening source')}</p>` : ''}${reports.map(r=>renderReport(r,review.findings,catalogue)).join('')}${searchDetails(p,review,catalogue)}</div></details>`;
+      ${p.screening_note ? `<p>${esc(p.screening_note)} ${safeLink(p.screening_url,'Screening source')}</p>` : ''}${searchDetails(p,review,catalogue)}</div></details>`;
   }).join('');
-  return `<section class="evaluationReview" aria-label="Post-completion evaluations"><div class="evalHead"><div><h2 class="sectiontitle">Post-completion evaluations</h2><p class="sectionnote">Highest-value identifiable U.S.-linked programs and financing deals in ${esc(country.name)}</p></div>
+  return `<section class="evaluationReview" aria-label="Post-completion evaluations"><div class="evalHead"><div><h3 class="sectiontitle">Archived catalogue review</h3><p class="sectionnote">Highest-value identifiable U.S.-linked programs and financing deals in ${esc(country.name)}</p></div>
     <label class="evalPicker">Browse countries with a verified evaluation<select id="evaluationCountry"><option value="">Select a country</option>${pick}</select></label></div>
-    ${programs.length ? `<p class="evalCount"><strong>${verified} of ${programs.length}</strong> ranked programs have a verified donor or host evaluation of a completed program or activity.</p>` : '<p class="evalCount">No program in the collected sources has a country-attributed, disclosed amount eligible for ranking here.</p>'}
-    ${cards}<details class="evalMethods evalScope"><summary>How the top five and evaluations were selected</summary>
+    ${programs.length ? `<p class="evalCount"><strong>${verified} of ${programs.length}</strong> ranked programs had a verified donor or host evaluation in the archived catalogue search of a completed program or activity.</p>` : '<p class="evalCount">No program in the collected sources has a country-attributed, disclosed amount eligible for ranking here.</p>'}
+    ${cards}<details id="reviewMethods" class="evalMethods evalScope"><summary>How the top five and evaluations were selected</summary>
     <p>Programs are ranked by their source’s nominal U.S. dollar measure. A loan authorization, grant, equity stake, budget and disbursement measure different things. National and sector totals cannot identify an individual project. A component evaluation applies only to the activity and population it studied.</p>
     <p>The 19 November 2026 review searched six archived catalogues using country names, project names, aliases and financing identifiers. A qualifying report documents follow-up after the intervention or a named component ended, plus a U.S. donor or participant-country research role. The search covers published catalogue records. Coverage of national repositories, recent reports and commercially confidential evaluations varies.</p></details></section>`;
 }

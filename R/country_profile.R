@@ -20,6 +20,10 @@ country_profile <- function(name,code,goods,relationships,results) {
   claims <- results[source_id=="agoa" & !is.na(actual) & !is.na(observed_year)][order(-observed_year)]
   if (nrow(claims)) agreements[source_id=="agoa",detail:=paste(detail,
     sprintf("U.S. imports claiming AGOA totaled %s in %d. Claims measure use of the preference.",money(claims$actual[1]),claims$observed_year[1]))]
+  c(list(trade=trade,goods=series,agreements=agreements,organizations=organizations), profile_evidence(results))
+}
+
+profile_evidence <- function(results) {
   r <- results[!is.na(actual) & level %in% c("Outcome","Output")]
   dated_or_reported <- r[source_id!="mcc" | !is.na(observed_year)]
   undated_only <- nrow(r)>0 && !nrow(dated_or_reported)
@@ -39,8 +43,7 @@ country_profile <- function(name,code,goods,relationships,results) {
     if (undated_only) "MCC reports monitoring values without an observation date. They document reported activity or outcomes. The timing of any change and its attribution remain unknown." else
     if(any(evidence$method=="Difference in differences")) "A comparison-group evaluation estimates a change for the studied population. Its scope is the evaluated intervention." else
     "The source reports a result for a U.S.-linked program. Monitoring and before-and-after observations alone cannot establish how much the program caused."
-  list(trade=trade,goods=series,agreements=agreements,organizations=organizations,
-       evidence=evidence,assessment=assessment,undated_monitoring_only=undated_only)
+  list(evidence=evidence,assessment=assessment,undated_monitoring_only=undated_only)
 }
 
 profile_markdown <- function(profile) {

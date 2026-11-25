@@ -1,6 +1,6 @@
 # Post-completion evaluation review
 
-The Results tab connects each ranked U.S.-linked program or financing deal to the findings that can be traced to it. The 19 November 2026 release covers 817 financing records in 184 jurisdictions. Of the 250 jurisdictions in the atlas, 142 have five eligible records, 42 have one to four, and 66 have none. The review uses the program or deal as its unit. Several outcomes from one evaluation still count as one study.
+The archived catalogue review under **Named projects and evaluations** connects each ranked U.S.-linked program or financing deal to the findings that can be traced to it. The 19 November 2026 release covers 817 financing records in 184 jurisdictions. Of the 250 jurisdictions in the atlas, 142 have five eligible records, 42 have one to four, and 66 have none. The review uses the program or deal as its unit. Several outcomes from one evaluation still count as one study.
 
 ## Financing priorities
 

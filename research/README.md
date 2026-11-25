@@ -1,6 +1,6 @@
 # Programme spending and results research
 
-The Trade over Aid atlas includes a country-profile programme register and an appendix covering 817 ranked programmes and deals. The Program research tab includes the direct review findings and the historical catalogue search trail. Spending, delivery or outcomes remain unverified where the public record lacks a project-level match.
+The Trade over Aid atlas includes a country-profile programme register and an appendix covering 817 ranked programmes and deals. The program research explorer under **Named projects and evaluations** includes the direct review findings and the historical catalogue search trail. Spending, delivery or outcomes remain unverified where the public record lacks a project-level match.
 
 To export the main research tables as CSV, run:
 
