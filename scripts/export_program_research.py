@@ -214,6 +214,14 @@ def main(snapshot, output):
     write(output / "country-sector-spending.csv", list(sector_rows[0]), sector_rows)
     write(output / "reviewed-live-findings.csv", list(observations[0]), observations)
     write(output / "ranked-live-findings.csv", list(joined_live[0]), joined_live)
+    ranked_ids = {row["project_key"]: row for row in ranked if row["source_id"] == "mcc_project_costs"}
+    closeouts = read_tsv("ranked_verified_spending.tsv")
+    assert len(closeouts) == len({r["project_key"] for r in closeouts})
+    closeout_rows = []
+    for r in closeouts:
+        project = ranked_ids[r["project_key"]]
+        closeout_rows.append({**{k: project[k] for k in ("iso3", "country", "title", "reported_sector")}, **r})
+    write(output / "ranked-verified-closeout-spending.csv", list(closeout_rows[0]), closeout_rows)
     print(f"{len(profiles)} country-profile program records, {len(ranked)} ranked records, {len(catalogues)} archived searches")
 
 

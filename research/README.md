@@ -38,3 +38,5 @@ The IATI monitoring exports retain published indicator descriptions, baselines, 
 ## Ranked country-sector grouping
 
 The ranked coverage export groups all 817 records by recipient, source, and published sector or product classification. These source schemes are deliberately retained. An EXIM export-product label, for example, need not be the sector of the foreign borrower. A multisection programme can retain several published sector labels in one group rather than multiplying its amounts across sectors. Two Pacific records could not be assigned a Lowy sector with an exact transaction-sum reconciliation, and a further 18 records have no usable label in their matched source. The 108 archived disbursement records reconcile exactly from the detailed rows to the grouped subtotals. IATI and closeout totals remain in their separately scoped exports.
+
+The ranked closeout spending file records official project totals where the project in the closed compact report matches the ranked ID. These amounts are alternate source totals and are not added to IATI or archived disbursements.
