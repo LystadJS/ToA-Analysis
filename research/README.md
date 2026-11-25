@@ -14,7 +14,7 @@ Live search was undertaken on 25 November 2026 using programme names, country, i
 
 ## Open verification work
 
-- Obtain the Gambia indicator PDF or an archived copy to verify outage measures. Check for Solomon Islands tourism financial close or operating milestones.
+- Cross-check the Gambia IATI blackout values and units against the linked indicator PDF when accessible. Check for Solomon Islands tourism financial close or operating milestones.
 - Inspect the full Malawi environment evaluation and avoid double-counting compact-level indicators with its project rows.
 - Reconcile more closeout expenditures, especially Côte d’Ivoire, Ghana II, Liberia, Morocco II, Namibia, Niger, Senegal and El Salvador II.
 - Expand direct live follow-up and sector mapping to ranked programmes and deals. Review local implementing agencies, closeout audits and independent literature even where the six archived catalogues produced no qualifying result.
@@ -32,3 +32,5 @@ python scripts/export_mcc_iati.py data/cache/mcc-iati artifacts/program-research
 ```
 
 Use the IATI-only country-sector file for sector subtotals on that basis. Never add its subtotals to the closeout-based sector file or to the historical ranked archive. The comparison export exposes differences in reported amounts and timing without assigning an unverified cause. Across the two scopes several project IDs recur, so never sum the profile and ranked views together. This financial pass does not close the live outcomes review.
+
+The IATI monitoring exports retain published indicator descriptions, baselines, periods, targets, and actual strings from the exact projects and their immediate activities. Blank or placeholder actuals are marked separately. Indicator period dates are reporting windows. Monitoring observations do not assign causality or substitute for independent evaluations.

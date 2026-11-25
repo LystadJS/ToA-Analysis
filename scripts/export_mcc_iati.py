@@ -39,6 +39,32 @@ def transactions(activities, identifier):
     return root.findtext("title/narrative"), result
 
 
+def monitoring(activities, identifier):
+    project = activities[identifier]
+    children = [link.get("ref") for link in project.findall("related-activity") if link.get("type") == "2"]
+    for key in [identifier] + children:
+        for result in activities[key].findall("result"):
+            for indicator in result.findall("indicator"):
+                baseline = indicator.find("baseline")
+                for period in indicator.findall("period"):
+                    def attr(tag, attribute):
+                        node = period.find(tag)
+                        return node.get(attribute, "") if node is not None else ""
+
+                    actual = attr("actual", "value")
+                    yield {
+                        "iati_result_activity": key, "result_title": result.findtext("title/narrative", ""),
+                        "indicator": indicator.findtext("title/narrative", ""),
+                        "indicator_description": indicator.findtext("description/narrative", ""),
+                        "measure_code": indicator.get("measure", ""),
+                        "baseline_year": baseline.get("year", "") if baseline is not None else "",
+                        "baseline_as_published": baseline.get("value", "") if baseline is not None else "",
+                        "period_start": attr("period-start", "iso-date"), "period_end": attr("period-end", "iso-date"),
+                        "target_as_published": attr("target", "value"), "actual_as_published": actual,
+                        "actual_reported": actual.strip().upper() not in {"", "NULL", "NA", "N/A", "TBD"},
+                    }
+
+
 def export(cache, output):
     profiles = read(output / "profile-programs.csv")
     ranked = read(output / "ranked-programs-and-deals.csv")
@@ -56,6 +82,8 @@ def export(cache, output):
                        f"US-GOV-18-{code}-2750BXCOMD-{project}"))
     indexes = {}
     results = []
+    indicators = []
+    indicator_coverage = []
     for code, key, sector, scope, identifier in scoped:
         src = manifest[code]
         if code not in indexes:
@@ -68,6 +96,12 @@ def export(cache, output):
             indexes[code] = {r.findtext("iati-identifier"): r for r in records}
             assert len(indexes[code]) == len(records)
         title, rows = transactions(indexes[code], identifier)
+        measurements = list(monitoring(indexes[code], identifier))
+        identity = {"iso3": code, "record_key": key, "record_scope": scope, "sector": sector,
+                    "iati_project": identifier, "source_url": src["url"], "source_sha256": src["sha256"]}
+        indicators.extend({**identity, **measurement} for measurement in measurements)
+        indicator_coverage.append({**identity, "indicator_period_rows": len(measurements),
+                                   "rows_with_reported_actual": sum(m["actual_reported"] for m in measurements)})
         dates = sorted(date for _, date, _ in rows)
         results.append({
             "iso3": code, "record_key": key, "record_scope": scope, "sector": sector, "iati_project": identifier,
@@ -99,6 +133,8 @@ def export(cache, output):
                         "iati_projects_with_disbursements": len(rows),
                         "iati_disbursed_subtotal_usd": sum(r["net_disbursements_usd"] for r in rows) if rows else ""})
     write("mcc-iati-country-sector-spending.csv", summary)
+    write("mcc-iati-monitoring-indicators.csv", indicators)
+    write("mcc-iati-monitoring-coverage.csv", indicator_coverage)
 
     official = {row["project_id"]: row for row in read(output / "verified-project-spending.csv")}
     comparison = []
