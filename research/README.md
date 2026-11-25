@@ -42,3 +42,9 @@ The ranked coverage export groups all 817 records by recipient, source, and publ
 The ranked closeout spending file records official project totals where the project in the closed compact report matches the ranked ID. These amounts are alternate source totals and are not added to IATI or archived disbursements.
 
 Two Pacific Aid Map records attributed to Niue are retained in the historical ranked table, but excluded from the ranked country-sector totals. Their titles and descriptions match U.S. Fish and Wildlife Service summaries for projects in Cameroon and Nigeria. The grouped ranked output therefore contains 815 included records and 106 archival disbursement records. The source-reported Niue amounts remain available for audit without implying that they were disbursed to Niue.
+
+The ranked country-sector coverage table attributes verified location corrections to
+the destination country, while the ranked program inventory retains its original
+country and includes the verified destination and citation. Rank remains the source
+country rank. Sector subtotals contain archived disbursements only. EXIM authorizations
+can change a country's record count without adding to its disbursed subtotal.

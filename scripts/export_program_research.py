@@ -169,6 +169,7 @@ def main(snapshot, output):
             correction = corrections.get(p["project_key"])
             ranked.append({"country": country_names[code], **p,
                            "verified_other_location": correction["verified_location"] if correction else "",
+                           "verified_location_iso3": correction["verified_iso3"] if correction else "",
                            "location_source": correction["source"] if correction else "",
                            "sector_scheme": scheme, "reported_sector": labels, "source_sector_code": sector_code,
                            "archived_disbursement_usd": paid, "disbursement_period": period,
@@ -192,9 +193,8 @@ def main(snapshot, output):
     write(output / "ranked-programs-and-deals.csv", list(ranked[0]), ranked)
     ranked_sectors = defaultdict(list)
     for row in ranked:
-        if row["verified_other_location"]:
-            continue
-        key = (row["iso3"], row["country"], row["sector_scheme"], row["reported_sector"], row["source_id"])
+        code = row["verified_location_iso3"] or row["iso3"]
+        key = (code, country_names[code], row["sector_scheme"], row["reported_sector"], row["source_id"])
         ranked_sectors[key].append(row)
     sector_coverage = []
     for (code, country, scheme, label, source), rows in sorted(ranked_sectors.items()):
