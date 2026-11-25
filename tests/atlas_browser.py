@@ -40,15 +40,19 @@ def run(path):
         context.set_offline(True)
         node = page.locator
 
-        def pick(term):
+        def pick(term, archive=True):
             node("#search").fill(term)
             node("#search").press("ArrowDown")
             node("#search").press("Enter")
+            if archive:
+                open_section("researchArchive")
 
         def open_section(name):
             section = node("#" + name)
             if section.get_attribute("open") is None:
                 section.locator(":scope > summary").click()
+            if name == "researchArchive":
+                expect(node("#funding")).to_be_attached()
 
         def world_view(reader):
             expect(reader.locator("#countryPage")).to_be_hidden()
@@ -66,6 +70,40 @@ def run(path):
         node("#map").evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
         assert node("#map").bounding_box()["width"] < page.viewport_size["width"] / 1.5
         assert node("#map").bounding_box()["x"] < node("#countryCard").bounding_box()["x"]
+        expect(node("#evidence")).to_be_empty()
+        expect(node("#countryChart svg")).to_be_visible()
+        contains("#legend", "Cumulative")
+        pick("MOZ", archive=False)
+        contains("#selectedProgram", "62 minutes")
+        assert node("#selectedProgram .sumPair strong").last.get_attribute("title") == "$200,221,659.00"
+        assert node("#selectedProgram .impactNote a").first.get_attribute("href").startswith("https://")
+        node("#fiscalYear").select_option("2012")
+        def exact(selector):
+            return node(selector + " .sumPair strong").evaluate_all("els => els.map(e => e.title)")
+        assert exact("#countryStats") == ["$432,578,520.00","$2,372,580,286.00"]
+        assert exact("#selectedProgram") == ["$52,730,961.00","$78,272,806.00"]
+        def ticks(parent):
+            return node(parent+" svg text").all_text_contents()
+        assert ticks("#countryChart") == ticks("#selectedProgram")
+        assert node("#countryChart svg").bounding_box()["width"] == node("#selectedProgram svg").bounding_box()["width"]
+        node("#programScale").click()
+        assert ticks("#countryChart") != ticks("#selectedProgram")
+        node("#programScale").click()
+        node("#displayMeasure").select_option("annual")
+        assert node("#countryChart rect").count() and not node("#countryChart circle").count()
+        node("#displayMeasure").select_option("cumulative")
+        assert node("#countryChart circle").count() and not node("#countryChart rect").count()
+        node("#withResults").check()
+        assert 1 <= node("#programPick option").count() < 100
+        node("#withResults").uncheck()
+        node("#programSearch").fill("nonexistent-program-wxyz")
+        contains("#selectedProgram", "No matching program")
+        node("#programSearch").fill("rehabilitation/construction of roads")
+        expect(node("#programPick")).to_be_enabled()
+        assert exact("#selectedProgram") == ["$26,650,837.00","$53,519,614.00"]
+        open_section("dollarValues")
+        contains("#dollarValues table", "$26,650,837.00")
+        open_section("researchArchive")
         assert node(".chapter").evaluate_all("(nodes) => nodes.map(n => n.id)") == ["funding", "agencies", "projects", "points"]
         node("#world").click()
         world_view(page)
@@ -166,6 +204,7 @@ def run(path):
         assert node("path[data-code=HND]").first.get_attribute("fill") == "#566f71"
         node("path[data-code=BRA]").first.click()
         contains("#countryName", "Brazil")
+        open_section("researchArchive")
         contains(".overviewGrid", "$417.63M")
         contains(".overviewGrid", "$1.59B")
         contains(".overviewGrid", "9 of 31 sponsor records")
@@ -213,6 +252,7 @@ def run(path):
             node("#download").click()
         exported = json.loads(download.value.path().read_text())
         assert download.value.suggested_filename == "ETH-country-evidence.json"
+        assert exported["federal_disbursements"]["annual"] and exported["federal_disbursements"]["programs"]
         assert exported["iso3"] == "ETH" and exported["code_system"] == "ISO 3166-1"
         assert all(r["iso3"] == "ETH" for k in ["program", "result", "finance"] for r in exported[k])
         used = {r["source_id"] for table in ("program",) for r in exported[table]}
@@ -263,12 +303,13 @@ def run(path):
         world_view(phone)
         phone.locator("#search").fill("MOZ")
         phone.locator("#search").press("Enter")
-        assert phone.locator("#map").bounding_box()["x"] < phone.locator("#countryCard").bounding_box()["x"]
-        expect(phone.locator(".evalReport")).to_contain_text("62 minutes")
+        assert phone.locator("#map").bounding_box()["x"] < phone.locator("#countryName").bounding_box()["x"]
+        expect(phone.locator("#selectedProgram")).to_contain_text("62 minutes")
         assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
         phone.locator("#search").fill("HND")
         phone.locator("#search").press("ArrowDown")
         phone.locator("#search").press("Enter")
+        phone.locator("#researchArchive > summary").click()
         phone.locator("#contributionDetail > summary").click()
         expect(phone.locator(".actorRank")).to_contain_text("85.8%")
         assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -308,19 +349,21 @@ def run(path):
         for offset in range(0, len(codes), 10):
             counts = page.evaluate("""codes => codes.map(code => {
                 document.querySelector('#map [data-code="' + code + '"]').dispatchEvent(new MouseEvent('click'));
-                const points = [...document.querySelectorAll('#points li')];
-                if (!document.querySelector('#location').textContent.endsWith(code) ||
-                    !points.every(p => p.querySelector('a[href^="https://"], a[href="#reviewMethods"]'))) return -1;
-                return points.length;
+                const region = document.querySelector('#location').textContent;
+                const chart = document.querySelector('#countryChart svg, #countryChart .noSpending');
+                const program = document.querySelector('#programPick option:checked');
+                return region.endsWith(code) && !!chart && (program ?
+                    document.querySelector('#selectedProgram .impactHeading')?.textContent === 'Impact' :
+                    document.querySelector('.programView').textContent.includes('No named program'));
             })""", codes[offset:offset + 10])
-            assert all(2 <= n <= 5 for n in counts), (codes[offset:offset + 10], counts)
+            assert all(counts), (codes[offset:offset + 10], counts)
         assert requests == [url], requests
         assert not errors, errors
         mobile.close()
         context.close()
         browser.close()
         server.shutdown()
-    print("Chromium desktop and offline mobile checks passed, including contributor shares and trends, map layers, all 250 selectors, "
+    print("Chromium desktop and offline mobile checks passed, including shared program and country scales, exact annual and cumulative figures, linked impacts, map layers, all 250 selectors, "
           "financial totals, results, citations, filtering, pagination, country export and missing data.")
 
 

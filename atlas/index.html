@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Country evidence atlas · Trade over Aid</title>
+  <title>U.S. assistance atlas · Trade over Aid</title>
   <style>/* ATLAS_CSS */</style>
 </head>
 <body class="world-view">
@@ -16,7 +16,7 @@
           <div id="maptip" role="tooltip" hidden></div>
         </div>
         <header class="mapbar">
-          <div class="atlas-title"><span>Trade over Aid</span><h1>Country evidence atlas</h1></div>
+          <div class="atlas-title"><span>Trade over Aid</span><h1>U.S. assistance atlas</h1></div>
           <div class="lookup">
             <label class="sr-only" for="search">Find a country or territory</label>
             <div class="searchbox"><span data-icon="search"></span><input id="search" type="search" autocomplete="off"
@@ -27,11 +27,11 @@
         </header>
         <div class="mapfoot">
           <div class="maptools">
-            <select id="mapMode" aria-label="Map measure"><option value="coverage">Program coverage</option><option value="equity">Sponsor equity</option></select>
+            <select id="mapMode" aria-label="Map measure"><option value="payments">U.S. disbursements</option><option value="coverage">Program coverage</option><option value="equity">Sponsor equity</option></select>
             <div class="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetMap" aria-label="Reset map zoom"><span data-icon="reset"></span></button></div>
           </div>
           <div class="legend" id="legend" aria-label="Map legend"></div>
-          <p class="map-prompt">Select a country to explore its funding and project evidence.</p>
+          <p class="map-prompt">Select a country</p>
         </div>
       </section>
       <section id="countryCard" class="profile" aria-labelledby="countryName" hidden>
@@ -42,11 +42,9 @@
       </section>
     </div>
     <div id="countryPage" hidden>
-      <nav class="chapterNav" aria-label="Country sections">
-        <a href="#funding">Funding</a><a href="#agencies">U.S. contributors</a><a href="#projects">Projects &amp; evaluations</a><a href="#points">Talking points</a>
-      </nav>
-      <div id="evidence"></div>
-      <footer><span>Trade over Aid · Country evidence atlas</span><button id="sourcesBtn">Sources and coverage ↗</button></footer>
+      <div id="diplomat"></div>
+      <details id="researchArchive" class="disclosure"><summary>Research archive</summary><div id="evidence"></div></details>
+      <footer><button id="sourcesBtn">Sources and coverage ↗</button></footer>
     </div>
   </main>
   <dialog id="drawer"><div class="drawerHead"><h2 id="drawerTitle">Sources</h2><button id="closeDrawer" aria-label="Close details">×</button></div><div id="drawerBody"></div></dialog>

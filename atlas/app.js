@@ -1,3 +1,4 @@
+import { mountDiplomat } from './diplomat.js';
 import { mountProgramResearch } from './program-research.js';
 import { projectFindings, talkingPoints } from './talking-points.js';
 import { evaluationReview, projectStudies, reviewSources } from './evaluations.js';
@@ -57,6 +58,10 @@ const coverage = (c) =>
         ? 'China only'
         : 'No records';
 const mapKeys = {
+  payments: {
+    'No report':'#cfd6d0', 'Below $100M':'#b2d2c1', '$100M–$1B':'#80b4a0',
+    '$1B–$10B':'#438d7d', '$10B or more':'#1d6057',
+  },
   coverage: {
     'Both providers': '#a2c3aa',
     'U.S. only': '#729db5',
@@ -72,6 +77,10 @@ const mapKeys = {
   },
 };
 function mapCategory(c) {
+  if ($('mapMode').value === 'payments') {
+    const n = snap.federalSpending.totals[c.iso3];
+    return n == null ? 'No report' : n < 1e8 ? 'Below $100M' : n < 1e9 ? '$100M–$1B' : n < 1e10 ? '$1B–$10B' : '$10B or more';
+  }
   if ($('mapMode').value === 'coverage') return coverage(c);
   if (c.us_equity == null || c.cn_equity == null) return 'No paired amounts';
   if (!c.us_equity_complete || !c.cn_equity_complete) return 'Incomplete sponsor disclosures';
@@ -83,7 +92,7 @@ function color(c) {
 }
 
 let localContributions, overallContributions;
-let data, review, programs, byFinance, byResult, series, findings, focused;
+let federal, data, review, programs, byFinance, byResult, series, findings, focused;
 function decodeBundle(blob) {
   const bytes = Uint8Array.from(atob(blob), (c) =>
     c.charCodeAt(0),
@@ -202,7 +211,7 @@ function addGeo(node, code) {
             (c.us_equity == null ? 'no disclosed total' : money(c.us_equity)) +
             ' · China ' +
             (c.cn_equity == null ? 'no disclosed total' : money(c.cn_equity))
-          : c.name + ' · ' + coverage(c);
+          : $('mapMode').value === 'payments' ? c.name + ' · ' + (snap.federalSpending.totals[code] == null ? 'No report' : compact.format(snap.federalSpending.totals[code])) : c.name + ' · ' + coverage(c);
       tip.hidden = false;
       tip.style.left =
         Math.max(
@@ -242,6 +251,7 @@ function paintMap() {
         `<span><i style="background:${fill}"></i>${label}</span>`,
     )
     .join('');
+  if (mode === 'payments') $('legend').insertAdjacentHTML('afterbegin','<b>Cumulative · FY 2001–26 (partial)</b>');
   if (mode === 'equity')
     $('legend').insertAdjacentHTML(
       'afterbegin',
@@ -429,16 +439,15 @@ function choose(code, fromSearch = false) {
     byFinance = indexRows(data.finance, 'program_id');
     byResult = indexRows(data.result, 'program_id');
     series = Object.fromEntries(definitions.map((d) => [d.id, annual(d)]));
-    renderEvidence();
+    federal = decodeBundle(snap.federalSpending.scopes[code]);
+    $('researchArchive').open = false;
+    $('evidence').replaceChildren();
+    mountDiplomat(federal,snap.federalSpending,c,findings,review,snap.programResearch, data, catalogue, resultValue);
   }
   document.body.classList.remove('world-view');
   $('countryPage').hidden = $('countryCard').hidden = false;
   $('countryName').textContent = c.name;
   $('location').textContent = c.region + ' · ' + code;
-  const rows = snap.profiles[code].relationships;
-  $('countryFacts').innerHTML = `<p>${esc(c.code_system)} · ${esc(coverage(c))}</p>
-    <dl><div><dt>U.S. source records</dt><dd>${fmt.format(c.us)}</dd></div><div><dt>Chinese source records</dt><dd>${fmt.format(c.cn)}</dd></div></dl>
-    ${rows.map(r => `<p>${esc(r.name)} · ${esc(r.status)} ${safeLink(r.citation,'Source')}</p>`).join('')}`;
   marker.attr('display',null);
   mark(c);
   window.scrollTo(0,0);
@@ -453,11 +462,7 @@ function choose(code, fromSearch = false) {
   }
   $('announce').textContent =
     c.name +
-    ' selected. ' +
-    c.us +
-    ' U.S. and ' +
-    c.cn +
-    ' Chinese source records.';
+    ' selected.';
 }
 $('world').onclick = () => {
   state.code = null;
@@ -502,6 +507,9 @@ $('download').onclick = () => {
         code_system: countries.get(state.code).code_system,
         sources: snap.sources.filter(s => ids.has(s.source_id)),
         us_relationship_profile: snap.profiles[state.code],
+        federal_disbursements: federal,
+        disbursements_publisher: 'https://foreignassistance.gov/data',
+        disbursements_file_date: snap.federalSpending.published,
         post_completion_review: review,
         project_evaluation_findings: findings.studies,
         reported_project_findings: findings.reported,
@@ -781,13 +789,23 @@ function renderEvidence() {
     };
   }
   $('contributionDetail').ontoggle = () => {
-    if ($('contributionDetail').open && !$('contributionView').childElementCount) updateContributors();
+    if ($('contributionDetail')?.open && !$('contributionView').childElementCount) updateContributors();
   };
   $('researchDetail').ontoggle = () => {
-    if ($('researchDetail').open && !$('researchTables').childElementCount) mountProgramResearch($('researchTables'),snap.programResearch,c);
+    if ($('researchDetail')?.open && !$('researchTables').childElementCount) mountProgramResearch($('researchTables'),snap.programResearch,c);
   };
-  $('evaluationCountry').onchange = e => { if (e.target.value) choose(e.target.value,true); };
+  $('evaluationCountry').onchange = e => {
+    if (!e.target.value) return;
+    choose(e.target.value,true);
+    $('researchArchive').open = true;
+    if (!$('evidence').childElementCount) renderEvidence();
+    $('screening').open = true;
+    $('screening').scrollIntoView();
+  };
 }
+$('researchArchive').ontoggle = () => {
+  if (state.code && $('researchArchive').open && !$('evidence').childElementCount) renderEvidence();
+};
 function updateContributors() {
   $('contributionView').innerHTML = renderContributors();
 }
@@ -1024,6 +1042,6 @@ function sources() {
 }
 $('sourcesBtn').onclick = sources;
 window.matchMedia('(max-width:650px)').addEventListener('change', () => {
-  if (state.code && $('contributionDetail').open) updateContributors();
+  if (state.code && $('contributionDetail')?.open) updateContributors();
 });
 document.fonts.ready.then(() => { if (state.code) mark(countries.get(state.code)); });

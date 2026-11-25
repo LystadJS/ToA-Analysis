@@ -26,6 +26,9 @@ try {
   const iatiCache = path.join(root, 'data/cache/mcc-iati');
   if (await access(iatiCache).then(() => true, () => false))
     runExport('export_mcc_iati.py', iatiCache, researchDir);
+  const spendingPath = path.join(cache, 'federal-spending.json');
+  runExport('federal_spending.py', snapshotPath, researchDir, spendingPath);
+  snapshot.federalSpending = JSON.parse(await readFile(spendingPath,'utf8'));
   snapshot.programResearch = JSON.parse(execFileSync(python, [
     path.join(root, 'scripts/atlas_research_data.py'), researchDir,
   ], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));

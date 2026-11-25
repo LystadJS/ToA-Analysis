@@ -179,9 +179,30 @@ def verify_evaluation_bundles(snap, countries):
     print("All 250 evaluation reviews reconcile with the financing priorities, searches, reports and findings in PostgreSQL.")
 
 
+def verify_federal_disbursements(snap, countries):
+    with Path("data/cache/official-country.csv").open(encoding="utf-8-sig", newline="") as stream:
+        records = list(csv.DictReader(stream))
+    expected = {(r["Country Code"].replace("CS-KM","XKX"), r["Fiscal Year"]): int(r["current_amount"])
+                for r in records if r["Transaction Type Name"] == "Disbursements"}
+    layer = snap["federalSpending"]
+    assert set(layer["scopes"]) == set(layer["totals"]) == set(countries)
+    for code, encoded in layer["scopes"].items():
+        view = parse(zlib.decompress(base64.b64decode(encoded)))
+        annual = {year: v for (recipient,year),v in expected.items() if recipient == code}
+        assert view["annual"] == annual and layer["totals"][code] == (sum(annual.values()) if annual else None)
+        named = Counter()
+        assert len({p["id"] for p in view["programs"]}) == len(view["programs"])
+        for program in view["programs"]:
+            named.update(program["years"])
+        for year, row in view["reconciliation"].items():
+            assert named[year] + row["unidentified"] == row["activity"] == annual.get(year,0)
+    print("Verified every embedded country payment series, map total and named activity subtotal against federal reporting.")
+
+
 def main(path):
     snap = read_snapshot(path)
     countries = {c["iso3"]: c for c in snap["countries"]}
+    verify_federal_disbursements(snap, countries)
     verify_evaluation_bundles(snap, countries)
     verify_contributors(snap, countries)
     verify_relationship_profiles(snap, countries)

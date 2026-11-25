@@ -1154,3 +1154,44 @@ footer { margin-top:0; border-top:0; }
 #countryName:focus { outline:none; }
 .figureTotal { font:500 21px var(--mono); margin:.4rem 0; }
 .figureTotal small { font:13px var(--sans); color:var(--muted); }
+
+body:not(.world-view) #atlasHead { grid-template-columns:minmax(0,.72fr) minmax(0,1.28fr); align-items:center; gap:clamp(18px,3.4vw,50px); }
+#countryFacts { width:100%; }
+.spendingHeading { font-size:17px; margin-top:12px; font-weight:600; }
+.dollarChart { width:min(100%,var(--payment-chart-width,720px)); height:auto; display:block; margin:8px 0; }
+.dollarChart text { font:11px var(--mono); fill:var(--muted); }
+.sumPair { display:flex; gap:clamp(16px,3vw,42px); margin:12px 0; }
+.sumPair span { display:block; color:var(--muted); font-size:13px; }
+.sumPair strong { font:500 clamp(21px,2.35vw,35px)/1.2 var(--mono); }
+.chartKey { display:flex; flex-wrap:wrap; gap:7px 16px; color:var(--muted); font-size:12px; }
+.chartKey span::before { content:''; display:inline-block; width:14px; height:7px; margin-right:5px; background:#4d887b; }
+.chartKey span+span::before { height:2px; background:#243d68; vertical-align:middle; }
+#diplomat { margin:auto; }
+.diplomatControls,.programPicker { display:flex; align-items:center; flex-wrap:wrap; gap:10px 20px; }
+.diplomatControls { padding:12px 0; border-block:1px solid var(--line); }
+.diplomatControls label { display:flex; align-items:center; gap:8px; font-size:14px; }
+.diplomatControls select,.programPicker select,.programPicker input { max-width:100%; min-width:0; background:white; padding:7px 9px; border:1px solid var(--line); border-radius:4px; }
+.programView { padding:20px 0; }
+.programView h2,.impactHeading { font:500 clamp(26px,3vw,40px)/1.2 var(--serif); margin:0 0 14px; }
+.programPicker select { flex:1; }
+#selectedProgram { max-width:860px; padding:12px 0 5px; }
+.impactHeading { margin:20px 0 8px; }
+.impactNote { max-width:78ch; margin:.65rem 0 1.1rem; }
+.impactNote p { margin:.25rem 0; }
+.impactNote p+p,.impactNote a { font-size:14px; }
+#researchArchive { margin-bottom:1rem; }
+@media(max-width:760px){
+  body:not(.world-view) #atlasHead { grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr); gap:8px 12px; align-items:start; }
+  #countryCard { display:contents; }
+  #countryCard .countryloc { grid-column:2;grid-row:2; }
+  #countryCard h2 { grid-column:2;grid-row:2;align-self:center;margin-top:20px; }
+  body:not(.world-view) .mapfoot { display:none; }
+  #countryFacts { grid-column:1/-1;grid-row:3; }
+  #countryCard .countryActions { grid-column:1/-1;grid-row:4; }
+  .programPicker {display:grid;gap:7px;}
+  .programPicker select,.programPicker input { width:100%; }
+  .diplomatControls {gap:6px 12px;}
+}
+
+.resultFilter { display:flex; align-items:center; gap:5px; white-space:nowrap; font-size:14px; }
+.programPicker .resultFilter input { width:auto; }

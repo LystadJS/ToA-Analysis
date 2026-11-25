@@ -6,16 +6,11 @@ Start with [the evidence brief](docs/Evidence.md) for cited examples from Hondur
 
 ## Interactive country atlas
 
-Open `Trade-over-Aid-Atlas.html` in a browser. The world map fills the opening screen. Select a country or territory on the map, or press **/** and search by name or ISO code. The selected country’s profile appears beside the smaller map. Choose **World map** to return. The coverage layer shows which providers appear in project and funding records. The equity layer compares disclosed sponsor stakes in the same infrastructure series.
+Open `Trade-over-Aid-Atlas.html` in a browser. Select a country on the full-screen map, or press **/** and search by name or ISO code. The map shows cumulative U.S. foreign assistance disbursements since FY2001. The selected country’s annual payments and cumulative balance appear beside the map. Choose a fiscal year to see the amounts through that year. FY2026 is partial in the September 2, 2026 extract.
 
-Each country has four sections, in reading order.
+Under **Programs**, select a named activity or search by name, agency or activity ID. Select **With results** to see programs with linked study findings or monitoring indicators. Each program’s annual bars and cumulative line use the same dollar and time scales as the country chart. Choose **Magnify program chart** to inspect a smaller payment series. **Impact** presents linked findings, their scope and citations. A missing amount appears as unreported. Country totals retain signed adjustments and payments with undisclosed program names.
 
-1. **Funding and longitudinal trends** charts annual payments, obligations, commitments and other disclosed financing on source-specific scales. Select **Annual values** for exact amounts and source links. Expand **Browse funding records** for instruments, dates and record locators.
-2. **U.S. contributors and programs** opens an agency tree. Expand a contributor to find funding accounts, explicitly named sub-agencies, compact activities, projects or export credit authorizations. Federal account totals are net disbursements across the indicated years. **Annual amounts and shares by contributor** supports year, measure and recipient filters, including all atlas recipients. The funding-agency and sector files have different release vintages. Each series uses its own denominator.
-3. **Named projects and evaluations** presents published studies and directly matched findings from the subsequent project review. Each study retains its evidence label, scope and citation. The archived ranking, screening decisions and six-catalogue search are available below the findings. Expand **Explore all program research and sources** to search project records, sector spending and the catalogue trail. [Ranking rules](docs/Evaluation-review.md) · [Research methods](research/README.md)
-4. **Talking points** provides two to five cited statements. Historical studies and measured outcomes take priority. Where sources are sparse, the points identify documented financing and specific gaps in coverage.
-
-**Download country data** exports the selected country’s program, finance and result records, account detail, evaluation findings, search trail and talking points as JSON. The atlas embeds the map, fonts, charts and data for offline use. Publisher links require an internet connection.
+**Annual figures and sources** contains exact year-by-year amounts. **Research archive** opens the earlier agency tree, financing instruments, evaluation search trail and country talking points. **Download country data** includes both the refreshed spending series and the archived evidence. The HTML embeds the data, fonts, charts and map for offline use. Publisher links open online.
 
 To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and Python 3.11 or newer and run:
 
@@ -24,6 +19,18 @@ scripts/build-atlas.sh
 ```
 
 The output is `artifacts/Trade-over-Aid-Atlas.html`. The initial build downloads locked JavaScript packages and a checksum-verified Natural Earth release. The build regenerates the research tables from pinned inputs. To include the supplemental MCC IATI tables, first place the checksum-pinned XML files under `data/cache/mcc-iati/` as described in the [research guide](research/README.md). Subsequent readers only need the HTML. The map and country profiles describe documented financial engagement. The underlying sources provide program-specific evidence about outcomes and do not establish diplomatic influence.
+
+## Federal spending reconciliation
+
+The refreshed series uses the [federal foreign assistance downloads](https://foreignassistance.gov/data). The build compares the complete disbursement ledger with the separately published country summary. Programs are grouped by activity ID within each recipient. For audited MCC projects the build groups activities by recipient, managing agency and exact project-number prefix. It attaches evidence through the existing project key. Commitments, exposure, export credit and private grants remain available in the research archive on their original accounting bases.
+
+The separate Excel report compares the earlier atlas sector and agency files with the refreshed country and activity files and supplies federal budget totals from OMB and Treasury. Run these commands from the repository root after building the atlas. The workbook is written to `artifacts/US-spending-reconciliation.xlsx`. [Coverage findings and source reports](docs/US-spending-reconciliation.md)
+
+```bash
+scripts/fetch.sh data/audit_sources.tsv
+scripts/fetch.sh data/spending_report_sources.tsv
+python scripts/reconcile_us_spending.py
+```
 
 ## U.S. country relationships and annual contributions
 
