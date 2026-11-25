@@ -4,6 +4,7 @@ import argparse
 import base64
 import csv
 from hashlib import file_digest
+import gzip
 from collections import defaultdict
 from decimal import Decimal
 import json
@@ -49,6 +50,60 @@ def mcc_paid(rows, ranked_cents):
             " | ".join(sectors))
 
 
+def sector_sources():
+    sources = {}
+    for name in ("sources.tsv", "relationship_sources.tsv"):
+        with Path("data", name).open() as stream:
+            sources.update({r["source_id"]: r for r in csv.DictReader(stream, delimiter="\t")})
+
+    def verified(key):
+        source = sources[key]
+        path = Path("data/cache", source["file_name"])
+        with path.open("rb") as stream:
+            if file_digest(stream, "sha256").hexdigest() != source["sha256"]:
+                raise ValueError(f"{key} archive checksum mismatch")
+        return path
+
+    with verified("exim").open(encoding="utf-8-sig", newline="") as stream:
+        exim = {r["Unique Identifier"]: r for r in csv.DictReader(stream)
+                if r["Decision"] == "Approved" and r["Deal Cancelled"] == "No"}
+    with gzip.open(verified("pacific"), "rt", newline="", encoding="utf-8-sig") as stream:
+        pacific = defaultdict(list)
+        for r in csv.DictReader(stream):
+            if (r["Donor"] == "United States" and r["Confirmation status"] == "Confirmed"
+                    and r["Spent/Committed"] == "Spent" and r["Transaction Type"].strip() == "Disbursement"):
+                pacific[r["2023 Project Identifier"]].append(r)
+    return exim, pacific
+
+
+def sector_label(row, programs, by_locator, exim, pacific):
+    source, locator, key = row["source_id"], row["locator"], row["project_key"]
+    scheme, labels, code = "", [], ""
+    if source == "exim":
+        deal, identifier = locator.split(" / ", 1)
+        record = exim[identifier]
+        assert record["Deal Number"] == deal
+        code = record["Primary Export Product NAICS/SIC code"].strip()
+        scheme, labels = "EXIM exported product", [record["Product Description"]]
+    elif source == "dfc":
+        program, = by_locator[source, locator]
+        scheme, labels = "DFC NAICS sector", [program["sector"]]
+    elif source == "ppi":
+        scheme = "World Bank PPI primary sector"
+        labels = [programs[identity]["sector"] for identity in locator.split(", ")]
+    elif source in {"gates", "ftf", "moz"}:
+        scheme, labels = "Atlas source sector", [programs[key]["sector"]]
+    elif source == "pacific":
+        records = [r for identity in locator.split(", ") for r in pacific[identity]]
+        expected = Decimal(str(row["amount_cents"]))
+        amounts = [Decimal(r["USD Current - Transaction Value"].replace(",", ""))
+                   for r in records if r["USD Current - Transaction Value"] not in {"", "NA"}]
+        if amounts and round(sum(amounts) * 100) == expected:
+            scheme, labels = "Lowy Pacific Aid Map sector", [r["Lowy Sector"] for r in records]
+    return scheme, " | ".join(sorted({x.strip() for x in labels if x and
+                                     x.strip().lower() not in {"na", "n/a", "null", "redacted", "unknown"}})), code
+
+
 def main(snapshot, output):
     data = json.loads(snapshot.read_text())
     country_names = {r["iso3"]: r["name"] for r in data["countries"]}
@@ -59,6 +114,7 @@ def main(snapshot, output):
             return list(csv.DictReader(stream, delimiter="\t"))
 
     mcc_projects, mcc_url = mcc_cash()
+    exim, pacific = sector_sources()
     spending = read_tsv("verified_spending.tsv")
     findings = read_tsv("reviewed_findings.tsv")
     live_findings = read_tsv("ranked_live_findings.tsv")
@@ -93,6 +149,9 @@ def main(snapshot, output):
                 **{name: source[name] for name in ("finance_url", "outcome_url", "extra_url")},
             })
         review = decode(data["evaluations"][code])
+        by_locator = defaultdict(list)
+        for program in programs.values():
+            by_locator[program["source_id"], program["locator"]].append(program)
         for p in review["programs"]:
             cash = p["measure"] == "Cumulative confirmed U.S. disbursements for this named Pacific Aid Map activity"
             paid, period, sector, paid_url = "", "", "", ""
@@ -101,7 +160,13 @@ def main(snapshot, output):
                 paid_url = mcc_url
             elif cash:
                 paid, period, paid_url = Decimal(str(p["amount_cents"])) / 100, f"Through {p['year']}", p["citation"]
+            scheme, labels, sector_code = sector_label(p, programs, by_locator, exim, pacific)
+            if sector:
+                scheme, labels = "MCC DAC categories", sector
+            if not labels:
+                labels = "Unclassified in the matched source"
             ranked.append({"country": country_names[code], **p,
+                           "sector_scheme": scheme, "reported_sector": labels, "source_sector_code": sector_code,
                            "archived_disbursement_usd": paid, "disbursement_period": period,
                            "disbursement_source": paid_url, "reported_dac_sectors": sector,
                            "live_review": "Live evidence recorded; further review open" if p["project_key"] in live_keys else "Pending direct research"})
@@ -120,6 +185,18 @@ def main(snapshot, output):
     output.mkdir(parents=True, exist_ok=True)
     write(output / "profile-programs.csv", list(profiles[0]), sorted(profiles, key=lambda r: (r["country"], r["sector"], r["title"])))
     write(output / "ranked-programs-and-deals.csv", list(ranked[0]), ranked)
+    ranked_sectors = defaultdict(list)
+    for row in ranked:
+        key = (row["iso3"], row["country"], row["sector_scheme"], row["reported_sector"], row["source_id"])
+        ranked_sectors[key].append(row)
+    sector_coverage = []
+    for (code, country, scheme, label, source), rows in sorted(ranked_sectors.items()):
+        amounts = [r["archived_disbursement_usd"] for r in rows if r["archived_disbursement_usd"] != ""]
+        sector_coverage.append({"iso3": code, "country": country, "sector_scheme": scheme,
+                                "reported_sector": label, "source_id": source,
+                                "ranked_records": len(rows), "records_with_archived_disbursements": len(amounts),
+                                "archived_disbursed_subtotal_usd": sum(amounts) if amounts else ""})
+    write(output / "ranked-country-sector-coverage.csv", list(sector_coverage[0]), sector_coverage)
     write(output / "catalogue-search-trail.csv", list(catalogues[0]), catalogues)
     write(output / "archived-evaluation-reports.csv", list(reports[0]), reports)
     write(output / "verified-project-spending.csv", list(payments[0]), payments)
