@@ -1,3 +1,4 @@
+import { talkingPoints } from './talking-points.js';
 import { evaluationReview, reviewSources } from './evaluations.js';
 import { countryProfile } from './profile.js';
 import { plotGrid } from './plot-grid.js';
@@ -47,14 +48,7 @@ const icons = {
   pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/>',
   reset: '<path d="M4 9a8 8 0 1 1 1 9M4 3v6h6"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
-  Overview:
-    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  'U.S. contributors': '<path d="M4 4v16h17M7 7h12M7 11h8M7 15h4"/>',
-  Funding: '<path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/>',
-  Results: '<path d="M4 18 9 12l4 2 7-9m-6 0h6v6"/>',
-  Programs:
-    '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8m-8 4h5"/>',
-  'Trade context': '<path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5 5-5-5 5-5"/>',
+
 };
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
@@ -305,6 +299,9 @@ function mark(c) {
   labelBox.attr('x', x).attr('width', w);
   mapLabel.attr('x', x + 7);
 }
+document.querySelector('.map-disclosure').addEventListener('toggle', (event) => {
+  if (event.target.open) mark(countries.get(state.code));
+});
 // Country picker supports keyboard selection independently of the map.
 const normalize = (s) =>
   s
@@ -431,7 +428,6 @@ function choose(code, fromSearch = false) {
   $('countryName').textContent = c.name;
   $('location').textContent = c.region + ' · ' + code;
   mark(c);
-  renderProfile();
   renderEvidence();
   $('announce').textContent =
     c.name +
@@ -440,17 +436,6 @@ function choose(code, fromSearch = false) {
     ' U.S. and ' +
     c.cn +
     ' Chinese source records.';
-}
-function renderProfile() {
-  $('profileStats').innerHTML = ['USA', 'CHN']
-    .map((provider) => {
-      const order = provider === 'USA' ? ['us_sector_review', 'greenbook'] : ['clg', 'gcdf'];
-      const id = order.find((id) => series[id].length),
-        r = id ? series[id].at(-1) : null;
-      const def = definitions.find((d) => d.id === id);
-      return `<div class="profileStat"><div class="statLine">${providerBadge(provider)}<span class="metric ${r?.value == null ? 'empty' : ''}">${r?.value != null ? compact.format(r.value) : r ? 'Undisclosed' : 'No observation'}</span></div><p class="statNote">${r ? `${esc(def.label)} · ${def.period} ${r.year}${r.known < r.n ? ` · ${r.known}/${r.n} amounts disclosed` : ''}` : 'No annual public finance figure in the selected series'}</p></div>`;
-    })
-    .join('');
 }
 function download(name, contents, type) {
   const url = URL.createObjectURL(new Blob([contents], { type })),
@@ -481,6 +466,7 @@ $('download').onclick = () => {
         sources: snap.sources.filter(s => ids.has(s.source_id)),
         us_relationship_profile: snap.profiles[state.code],
         post_completion_review: review,
+        talking_points: countryTalkingPoints(),
         us_contributors: localContributions,
         ...data,
       },
@@ -491,7 +477,7 @@ $('download').onclick = () => {
   );
 };
 $('tabs').innerHTML = tabs
-  .map((t) => `<button data-tab="${t}">${icon(t)} ${t}</button>`)
+  .map((t) => `<button data-tab="${t}">${t === 'Overview' ? 'Briefing' : t}</button>`)
   .join('');
 function activate(tab, source = 'all') {
   state.tab = tab;
@@ -596,16 +582,32 @@ function paymentsOverview() {
     (draws.length ? `<p>Kenya’s Treasury reports ${draws.length} facility drawdowns. ${lines.join(' · ')}</p><button class="linkBtn" data-jump="Funding" data-filter="kenya_debt">Inspect the facilities →</button>` : '') +
     (payments.length ? `<p>AidData reports ${payments.length} dated disbursement observations. These cover selected facilities.</p>` : '') + '</section>';
 }
+function countryTalkingPoints() {
+  return talkingPoints(snap.profiles[state.code], review, series.us_sector_review.at(-1), catalogue);
+}
+
 function overview() {
-  return (
-    section('Country overview') + countryProfile(snap.profiles[state.code], localContributions) + contributorPreview(localContributions) +
-    `<div class="overviewGrid">${equity()}${featured()}${paymentsOverview()}</div>` +
-    section(
-      'Public finance over time',
-      'Current U.S. dollars. Each series has its own scale, reporting basis and years of coverage.',
-    ) +
-    `<div class="charts">${definitions.map(history).join('')}</div>`
-  );
+  const points = countryTalkingPoints();
+  const chart = snap.briefing_charts[state.code];
+  const country = countries.get(state.code).name;
+  const pointsHtml = points.map(p => `<li><strong>${esc(p.heading)}</strong>
+    <p>${esc(p.text)}</p>
+    ${safeLink(p.url, p.source)}
+    ${p.result ? `<button class="linkBtn" data-record-kind="result" data-provider="USA" data-record-id="${esc(p.result)}">Evidence details</button>` : ''}
+  </li>`).join('');
+  const chartHtml = chart ? `<figure class="briefing-chart"><div class="briefing-chart-scroll" tabindex="0" role="region" aria-label="Country trend charts"><img src="data:image/png;base64,${chart}"
+    alt="Available annual U.S. payments, goods trade and logistics series for ${esc(country)}"></div>
+    <figcaption>Available series from the pinned release. Each panel has its own scale.
+    ${series.us_sector_review.some(r => r.value != null) ? '<button class="linkBtn" data-history="us_sector_review">Payment amounts</button>' : ''}
+    ${data.context.length ? '<button class="linkBtn" data-jump="Trade context">Logistics values</button>' : ''}</figcaption></figure>` : '';
+  return `<section class="briefing" aria-labelledby="talking-points-heading">
+    <h3 id="talking-points-heading">Talking points</h3><ul>${pointsHtml}</ul>
+  </section>${chartHtml}
+  <details class="briefing-details"><summary>Country relationships and finance context</summary>
+    ${countryProfile(snap.profiles[state.code], localContributions)}${contributorPreview(localContributions)}
+    <div class="overviewGrid">${equity()}${featured()}${paymentsOverview()}</div>
+    <div class="charts">${definitions.map(history).join('')}</div>
+  </details>`;
 }
 function renderContributors() {
   if (contributorPrefs.scope === 'all' && !overallContributions)

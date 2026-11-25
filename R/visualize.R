@@ -11,7 +11,7 @@ plot_country <- function(series, context, name, path) {
   }
   labels <- c("U.S. economic assistance obligations","U.S. all-sector disbursements",
               "PRC adjusted official commitments","PRC CLG face-value commitments")
-  colours <- c("#2a7771","#2a7771","#a55732","#a55732")
+  colours <- c("#002d74","#002d74","#667085","#667085")
   panels <- lapply(seq_along(labels),function(i) {
     d <- series[series==labels[i] & !is.na(value)][order(year)]
     if (!nrow(d)) return(blank(labels[i]))
@@ -26,7 +26,7 @@ plot_country <- function(series, context, name, path) {
   if (nrow(context)) {
     logistics <- ggplot(context,aes(year,days,colour=source_id,shape=source_id)) +
       geom_point(size=2.5) +
-      scale_colour_manual(values=c(import="#2a7771",export="#a55732"),breaks=c("import","export"),labels=c("Import","Export")) +
+      scale_colour_manual(values=c(import="#002d74",export="#667085"),breaks=c("import","export"),labels=c("Import","Export")) +
       scale_shape_manual(values=c(import=16,export=4),breaks=c("import","export"),labels=c("Import","Export")) +
       scale_x_continuous(breaks=sort(unique(context$year))) +
       labs(title="National logistics lead time",x="Survey year",y="Median days") + toa_theme()

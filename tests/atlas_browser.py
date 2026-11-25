@@ -59,8 +59,15 @@ def run(path):
                 """async family => (await document.fonts.load('400 16px "' + family + '"')).length > 0""",
                 family,
             )
-        contains("#profileStats", "FY 2025")
-        contains("#profileStats", "CY 2023")
+        expect(node(".map-disclosure")).not_to_have_attribute("open", "")
+        expect(node(".briefing-details")).not_to_have_attribute("open", "")
+        expect(node(".briefing li")).to_have_count(2)
+        contains(".briefing", "Puerto Cortés")
+        contains(".briefing", "50 percent reduction")
+        assert node(".briefing li a[href^='https://']").count() == 2
+        expect(node(".briefing-chart img")).to_be_visible()
+        assert node(".briefing-chart img").evaluate("(img) => img.complete && img.naturalWidth > 0")
+        node(".briefing-details > summary").click()
         contains(".agencyPreview", "85.8%")
         node('.agencyPreview button').click()
         contains(".contributorSummary", "$89,191,753.00")
@@ -103,10 +110,11 @@ def run(path):
         contains("#evidence", "No contributor records")
         pick("Honduras")
         tab("Overview")
-        node('[data-history="us_sector_review"]').click()
+        node(".briefing-details > summary").click()
+        node('.briefing-chart [data-history="us_sector_review"]').click()
         contains("#drawerBody", "$121,259,455.00")
         node("#closeDrawer").click()
-        node('[data-record-id="hnd-cost"]').click()
+        node('.countryProfile [data-record-id="hnd-cost"]').click()
         contains("#drawerBody", "> $15M / year")
         contains("#drawerBody", "Printed p. 20, Puerto Cortés")
         assert node('#drawerBody a[href^="https://"]').count() >= 1
@@ -134,6 +142,7 @@ def run(path):
         contains("#evidence", "2007")
         contains("#evidence", "2.4 days")
 
+        node(".map-disclosure > summary").click()
         node("#mapMode").select_option("equity")
         contains("#legend", "No paired amounts")
         assert node("path[data-code=BRA]").first.get_attribute("fill") == "#c3ae83"
@@ -141,6 +150,7 @@ def run(path):
         node("path[data-code=BRA]").first.click()
         contains("#countryName", "Brazil")
         tab("Overview")
+        node(".briefing-details > summary").click()
         contains(".overviewGrid", "$417.63M")
         contains(".overviewGrid", "$1.59B")
         contains(".overviewGrid", "9 of 31 sponsor records")
@@ -159,11 +169,14 @@ def run(path):
         pick("Kosovo")
         contains("#location", "XKX")
         pick("ATA")
-        assert node(".profileStat .metric").all_text_contents() == ["No observation"] * 2
+        tab("Overview")
+        contains(".briefing", "Evidence coverage")
+        expect(node(".briefing-chart img")).to_have_count(0)
         tab("Programs")
         contains("#records", "No program records")
         pick("Kenya")
         tab("Overview")
+        node(".briefing-details > summary").click()
         contains(".overviewGrid", "454,243,778.75")
         node("[data-filter=kenya_debt]").click()
         contains("#records", "CNY")

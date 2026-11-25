@@ -1,6 +1,6 @@
 # Build a country-partitioned snapshot for the offline HTML atlas.
 source("R/common.R")
-source("R/fonts.R")
+source("R/briefing_charts.R")
 source("R/atlas_contributors.R")
 source("R/country_profile.R")
 source("R/evaluation_exports.R")
@@ -66,6 +66,7 @@ countries[us_sponsors, `:=`(us_equity=i.disclosed,us_equity_complete=i.complete)
 countries[cn_sponsors, `:=`(cn_equity=i.disclosed,cn_equity_complete=i.complete), on="iso3"]
 stopifnot(sum(countries$us)==nrow(us$program),sum(countries$cn)==nrow(cn$program))
 exclusions <- rbindlist(list(USA=us$exclusions, CHN=cn$exclusions), idcol="provider")
-writeLines(json(list(countries=countries,sources=sources,exclusions=exclusions,profiles=profiles,bundles=bundles,evaluations=review_bundles,reviewed_countries=as.list(sort(unique(evaluations$reports[eligibility=="Donor or host evaluation",iso3]))),contributors=atlas_contributors(us))),
+charts <- briefing_charts(countries$iso3,us$program,us$finance,us$context,goods)
+writeLines(json(list(briefing_charts=charts,countries=countries,sources=sources,exclusions=exclusions,profiles=profiles,bundles=bundles,evaluations=review_bundles,reviewed_countries=as.list(sort(unique(evaluations$reports[eligibility=="Donor or host evaluation",iso3]))),contributors=atlas_contributors(us))),
            "artifacts/atlas-build/snapshot.json", useBytes=TRUE)
 cat(nrow(countries),"countries;",sum(countries$us),"U.S. and",sum(countries$cn),"PRC program records\n")
