@@ -51,3 +51,9 @@ can change a country's record count without adding to its disbursed subtotal.
 
 Verified product corrections take precedence in ranked country-sector coverage. The
 ranked inventory preserves the original sector label alongside the correction and citation.
+
+`ranked-finance-observations.csv` lists supplemental financial figures by verified
+country and sector. Amounts retain their reported currency and accounting measure.
+Consult period and scope before comparing rows. Receipts, loan draws, balances,
+accrual expenses and recipient disbursements describe different flows or stocks.
+This table is supplemental to the archived disbursement subtotals.

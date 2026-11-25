@@ -228,6 +228,17 @@ def main(snapshot, output):
     write(output / "country-sector-spending.csv", list(sector_rows[0]), sector_rows)
     write(output / "reviewed-live-findings.csv", list(observations[0]), observations)
     write(output / "ranked-live-findings.csv", list(joined_live[0]), joined_live)
+    finance_observations = []
+    for observation in read_tsv("ranked_finance_observations.tsv"):
+        project = by_key[observation["project_key"]]
+        code = project["verified_location_iso3"] or project["iso3"]
+        sector = project["verified_sector"] or project["reported_sector"]
+        finance_observations.append({
+            "iso3": code, "country": country_names[code], "sector": sector,
+            "title": project["title"], **observation,
+        })
+    finance_observations.sort(key=lambda row: (row["country"], row["sector"], row["project_key"], row["measure"]))
+    write(output / "ranked-finance-observations.csv", list(finance_observations[0]), finance_observations)
     ranked_ids = {row["project_key"]: row for row in ranked if row["source_id"] == "mcc_project_costs"}
     closeouts = read_tsv("ranked_verified_spending.tsv")
     assert len(closeouts) == len({r["project_key"] for r in closeouts})
