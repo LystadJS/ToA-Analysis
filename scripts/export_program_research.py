@@ -119,6 +119,7 @@ def main(snapshot, output):
     findings = read_tsv("reviewed_findings.tsv")
     live_findings = read_tsv("ranked_live_findings.tsv")
     live_keys = {r["project_key"] for r in live_findings}
+    corrected_sectors = {r["project_key"]: r for r in read_tsv("sector_corrections.tsv")}
     corrections = {r["project_key"]: r for r in read_tsv("recipient_corrections.tsv")}
     profiles, ranked, catalogues, reports, observations = [], [], [], [], []
     payments = []
@@ -167,10 +168,13 @@ def main(snapshot, output):
             if not labels:
                 labels = "Unclassified in the matched source"
             correction = corrections.get(p["project_key"])
+            sector_correction = corrected_sectors.get(p["project_key"])
             ranked.append({"country": country_names[code], **p,
                            "verified_other_location": correction["verified_location"] if correction else "",
                            "verified_location_iso3": correction["verified_iso3"] if correction else "",
                            "location_source": correction["source"] if correction else "",
+                           "verified_sector": sector_correction["verified_sector"] if sector_correction else "",
+                           "sector_correction_source": sector_correction["source"] if sector_correction else "",
                            "sector_scheme": scheme, "reported_sector": labels, "source_sector_code": sector_code,
                            "archived_disbursement_usd": paid, "disbursement_period": period,
                            "disbursement_source": paid_url, "reported_dac_sectors": sector,
@@ -181,6 +185,7 @@ def main(snapshot, output):
     assert len(ranked) == len({(r["iso3"], r["project_key"]) for r in ranked})
     assert len(catalogues) == 6 * len(ranked)
     assert len(corrections) == sum(bool(r["verified_other_location"]) for r in ranked)
+    assert len(corrected_sectors) == sum(bool(r["verified_sector"]) for r in ranked)
     by_key = {row["project_key"]: row for row in ranked if row["project_key"] in live_keys}
     assert len(by_key) == len(live_keys)
     joined_live = [{"iso3": by_key[row["project_key"]]["iso3"],
@@ -194,7 +199,9 @@ def main(snapshot, output):
     ranked_sectors = defaultdict(list)
     for row in ranked:
         code = row["verified_location_iso3"] or row["iso3"]
-        key = (code, country_names[code], row["sector_scheme"], row["reported_sector"], row["source_id"])
+        scheme = "Verified primary-source product" if row["verified_sector"] else row["sector_scheme"]
+        label = row["verified_sector"] or row["reported_sector"]
+        key = (code, country_names[code], scheme, label, row["source_id"])
         ranked_sectors[key].append(row)
     sector_coverage = []
     for (code, country, scheme, label, source), rows in sorted(ranked_sectors.items()):

@@ -48,3 +48,6 @@ the destination country, while the ranked program inventory retains its original
 country and includes the verified destination and citation. Rank remains the source
 country rank. Sector subtotals contain archived disbursements only. EXIM authorizations
 can change a country's record count without adding to its disbursed subtotal.
+
+Verified product corrections take precedence in ranked country-sector coverage. The
+ranked inventory preserves the original sector label alongside the correction and citation.
