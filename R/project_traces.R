@@ -16,11 +16,12 @@ build_project_traces <- function(release, provider_code) {
     paid <- amounts[,.(iso3,case_id=project_key,claim_id="closeout",kind="Receipt",
       measure,amount_cents=round(usd*100),currency="USD",period="Compact closeout",
       statement="MCC reported the amount disbursed for this intervention.",scope,
-      source_title="MCC closed compact report",locator,url)]
+      source_title="MCC closed compact report",locator=paste("Project results, total disbursed. Financing identifier",locator),url)]
     measured <- studies[,.(iso3,case_id=project_key,claim_id=paste0("study-",report_id),
       kind="Result",measure=method,amount_cents=NA_real_,currency=NA_character_,
       period=timing,statement=summary,scope=paste(scope,limitation),
-      source_title=title,locator=paste(evaluator,eligibility,sep=" · "),url)]
+      source_title=title,locator=evidence,url)]
+    measured[claim_id=="study-6163",url:="https://documents.worldbank.org/en/publication/documents-reports/documentdetail/947811468189268752"]
     claims <- rbindlist(list(claims,paid,measured),use.names=TRUE)
   } else {
     # Preserve every dated underlying receipt and its original currency. Each
@@ -65,7 +66,7 @@ build_project_traces <- function(release, provider_code) {
   stopifnot(!anyDuplicated(claims,by=c("iso3","case_id","claim_id")),
     nrow(claims[!cases,on=.(iso3,case_id)])==0,
     nrow(cases[!claims,on=.(iso3,case_id)])==0,
-    all(cases$iso3 %in% release$country$iso3),
+    all(cases$iso3 %in% release$country$iso3), all(startsWith(claims$url,"https://")),
     nrow(cases[!is.na(program_id)][!release$program,on=.(iso3,program_id=id)])==0)
   release$trace_case <- cases
   release$trace_claim <- claims
