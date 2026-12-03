@@ -85,6 +85,7 @@ for code,key,claim,amount,kind in [
         ("KEN","kenya-fy23-2019006_1","fy25",16961859900,"Receipt"),
         ("MOZ","mcc:MOZ:WATER SAN","rural-contracts",822386900,"Receipt"),
         ("PER","ppi-5727-193","cash-at-close",5625000000,"Receipt"),
+        ("UGA","ppi-8100-593","development-costs",1116312700,"Financing"),
         ("KEN","jack-ma-kemsa","receipt",None,"In-kind receipt"),
         ("ETH","hilton-splash","paid",200000000,"Financing")]:
     row,=[r for r in claims[code] if (r["case_id"],r["claim_id"])==(key,claim)]

@@ -161,3 +161,5 @@ python tests/print_figures.py
 ```
 
 After recording the results of those checks in a plain-text verification file, run `python scripts/package_release.py --verification /path/to/Verification.txt` from a clean feature checkout. The ZIP includes both offline HTML files, both PostgreSQL backups and SQLite mirrors, every brief, the audit and evaluation search CSVs, source at that commit, and a release checksum manifest.
+
+To publish a verified build after its merge, tag its tested commit with the prefix `country-evidence-`. GitHub retrieves the successful pull-request artifact for that exact commit, checks all member hashes and the source identifier, and attaches the ZIP and standalone atlas to the new release.

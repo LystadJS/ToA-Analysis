@@ -487,6 +487,9 @@ shortcut.onchange = () => {
   const code = shortcut.value;
   if (!code) return;
   choose(code,true);
+  const pick = $('tracePick');
+  pick.value = shortcut.selectedOptions[0].dataset.case;
+  pick.dispatchEvent(new Event('change'));
   shortcut.value = '';
   $('traceTitle').focus();
 };

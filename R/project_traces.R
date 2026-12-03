@@ -8,7 +8,15 @@ build_project_traces <- function(release, provider_code) {
     ranked <- release$evaluation_program
     studies <- release$evaluation_report
     payments <- fread("research/ranked_verified_spending.tsv",encoding="UTF-8")
-    selected <- ranked[project_key %in% union(payments$project_key,studies$project_key)]
+    observations <- fread("research/ranked_finance_observations.tsv",encoding="UTF-8",integer64="double")
+    outcomes <- fread("research/ranked_live_findings.tsv",encoding="UTF-8")
+    outcomes[,claim_id:=paste0("research-finding-",.I)]
+    outcomes <- outcomes[evidence_type %in% c("Independent final performance evaluation",
+      "Independent final component impact evaluation","Independent final impact evaluation","Independent final evaluation",
+      "Implementer-commissioned final programme evaluation")]
+    keys <- unique(c(payments$project_key,studies$project_key,observations$project_key,outcomes$project_key))
+    selected <- ranked[project_key %in% keys]
+    stopifnot(setequal(selected$project_key,keys),!anyDuplicated(selected$project_key))
     projects <- selected[,.(iso3,case_id=project_key,title,actor=organization,
       channel="Public development finance",recipient="Implementing organizations in the named country",
       program_id=NA_character_,featured=0L)]
@@ -22,7 +30,28 @@ build_project_traces <- function(release, provider_code) {
       period=timing,statement=summary,scope=paste(scope,limitation),
       source_title=title,locator=evidence,url)]
     measured[claim_id=="study-6163",url:="https://documents.worldbank.org/en/publication/documents-reports/documentdetail/947811468189268752"]
-    claims <- rbindlist(list(claims,paid,measured),use.names=TRUE)
+    # These four records are transcribed from primary evidence above with more precise locators.
+    repeated <- data.table(project_key=c("exim:PER:AP080938XX","dfc:9000005508","mcc:MOZ:WATER SAN","mcc:GHA:AGRI"),
+      measure=c("Cumulative EXIM facility draws","Cumulative OPIC facility draws",rep("Cumulative project disbursements",2)))
+    observations[,claim_id:=paste0("research-finance-",.I)]
+    observed <- merge(observations[!repeated,on=.(project_key,measure)],selected[,.(project_key,iso3)],by="project_key")
+    # Only explicit receipts and draws qualify. Balances, insurance, expenses and loan ceilings retain the source label.
+    receipts <- c("Grant disbursements","Fund receipts","Cumulative loan draws","Cumulative facility disbursements",
+      "Cumulative project disbursements","Cumulative facility draws at interim date","Single EXIM facility draw",
+      "Cumulative GET FiT grant receipts","Cumulative disbursements","Reported cumulative OPIC loan drawdown",
+      "Cumulative DFC loan drawdown","Borrower-reported OPIC funding obtained","Reported first DFC loan draw",
+      "Bank-reported OPIC financing received","OPIC loan disbursement tranche I","Cumulative cofinanced loan draws",
+      "Borrower-reported syndicated loan proceeds","Combined lender disbursement")
+    finance_claims <- observed[,.(iso3,case_id=project_key,claim_id,
+      kind=fifelse(measure %in% receipts | startsWith(measure,"Net grant disbursements"),"Receipt","Financing"),
+      measure,amount_cents=round(amount*100),currency,period,statement=scope,
+      scope="The amount applies to the instrument, payee and period described. It may overlap another observation.",
+      source_title=sub("^https://([^/]+).*","\\1",source),locator=paste(project_key,measure,period,sep=" · "),url=source)]
+    published <- merge(outcomes,selected[,.(project_key,iso3)],by="project_key")
+    study_claims <- published[,.(iso3,case_id=project_key,claim_id,kind="Result",measure=evidence_type,
+      amount_cents=NA_real_,currency=NA_character_,period="Final evaluation; observation window varies by indicator",
+      statement=finding,scope,source_title=evidence_type,locator=paste("Project",project_key,"· published findings"),url)]
+    claims <- rbindlist(list(claims,paid,measured,finance_claims,study_claims),use.names=TRUE)
   } else {
     # Preserve every dated underlying receipt and its original currency. Each
     # country can inspect these alongside the additional borrower registers.

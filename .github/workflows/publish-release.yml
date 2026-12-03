@@ -1,0 +1,30 @@
+name: Publish verified country release
+on:
+  push:
+    tags: ['country-evidence-*']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the portable release built for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          run=$(gh run list --workflow release-build.yml --event pull_request --commit "$GITHUB_SHA" \
+            --status success --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$run"
+          gh run download "$run" --name Trade-over-Aid-release --dir distribution
+          python scripts/verify_release.py distribution/Trade-over-Aid-release.zip "$GITHUB_SHA" --prepare distribution
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "Trade over Aid · Country receipts and results" --notes-file distribution/release-notes.md \
+            distribution/Trade-over-Aid-release.zip distribution/Trade-over-Aid-Atlas.html
