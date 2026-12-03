@@ -1,0 +1,54 @@
+name: Verify release
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      TOA_BRIEF_JOBS: 2
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment.yml
+          cache-environment: true
+      - name: Build, restore and verify the portable release
+        shell: bash -el {0}
+        run: |
+          set -eo pipefail
+          python -m pip install playwright
+          export CHROMIUM_PATH="$(command -v google-chrome)"
+          command -v pdffonts
+          mkdir -p artifacts
+          bash -eo pipefail <<'BUILD' 2>&1 | tee artifacts/Verification.txt
+            scripts/build.sh
+            scripts/build-atlas.sh
+            scripts/audit-coverage.sh
+            source scripts/start-postgres.sh
+            Rscript R/evaluation_exports.R
+            Rscript R/country.R ALL
+            Rscript R/evidence.R
+            tests/restore.sh
+            python tests/atlas_data.py
+            python tests/atlas_browser.py
+            python tests/coverage_browser.py
+            python tests/country_profiles.py
+            python tests/print_figures.py
+          BUILD
+          python scripts/package_release.py --verification artifacts/Verification.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trade-over-Aid-release
+          path: artifacts/Trade-over-Aid-release.zip
+          if-no-files-found: error
+          compression-level: 0
