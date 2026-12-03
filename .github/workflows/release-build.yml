@@ -27,8 +27,13 @@ jobs:
         run: |
           set -eo pipefail
           python -m pip install playwright
-          export CHROMIUM_PATH="$(command -v google-chrome)"
-          command -v pdffonts
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          if command -v google-chrome >/dev/null; then
+            export CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            python -m playwright install --with-deps chromium
+          fi
           mkdir -p artifacts
           bash -eo pipefail <<'BUILD' 2>&1 | tee artifacts/Verification.txt
             scripts/build.sh
