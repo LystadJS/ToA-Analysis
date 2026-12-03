@@ -1,18 +1,22 @@
 # Trade over Aid | Country evidence
 
-Build two PostgreSQL databases, export portable SQLite mirrors and generate a briefing for any of the 249 ISO 3166-1 countries and territories or Kosovo (XKX). Each database includes all 250 entries. See the country coverage table for the current number of program records by recipient and provider. The separate U.S. relationship register covers all 250 jurisdictions. An entry with no matching record means the included sources have no observation.
+## [Download the interactive atlas (HTML)](https://github.com/LystadJS/ToA-Analysis/releases/latest/download/Trade-over-Aid-Atlas.html)
 
-Start with [the evidence brief](docs/Evidence.md) for cited examples from Honduras, Niger, the Philippines, Mozambique and Ethiopia. The [open-source comparison](Open-Source%20Adoptions.md) explains the selections. Each input has a pinned archive URL, publisher reference and SHA-256 digest in the [source manifest](data/sources.tsv).
+Open the downloaded `Trade-over-Aid-Atlas.html` in your web browser and select a country on the map. The data, charts and fonts are built in, so you can explore offline with just this file and a browser. Links to original sources open online.
+
+For the databases, 250 country briefs, spending workbook and source code, [download the optional full release (ZIP)](https://github.com/LystadJS/ToA-Analysis/releases/latest/download/Trade-over-Aid-release.zip).
 
 ## Interactive country atlas
 
 Open **Explore a documented case** on the world map to start with Mozambique, Kenya, the Philippines, Uganda, Peru or Sri Lanka. In each country, **Project receipts and results** shows the payee, amount or goods, reporting period, observed change and the exact source passage. The case picker also includes sponsor stakes with undisclosed values. The country download and brief preserve the same evidence and the full search record for China-financed projects. [Case definitions and coverage](docs/Evaluation-review.md#country-receipts-and-results)
 
-Open `Trade-over-Aid-Atlas.html` in a browser. Select a country on the full-screen map, or press **/** and search by name or ISO code. The map shows cumulative U.S. foreign assistance disbursements since FY2001. The selected country’s annual payments and cumulative balance appear beside the map. Choose a fiscal year to see the amounts through that year. FY2026 is partial in the September 2, 2026 extract.
+Press **/** to search by country name or ISO code. The map shows cumulative U.S. foreign assistance disbursements since FY2001. The selected country’s annual payments and cumulative balance appear beside the map. Choose a fiscal year to see the amounts through that year. FY2026 is partial in the September 2, 2026 extract.
 
 Under **Programs**, select a named activity or search by name, agency or activity ID. Select **With results** to see programs with linked study findings or monitoring indicators. Each program’s annual bars and cumulative line use the same dollar and time scales as the country chart. Choose **Magnify program chart** to inspect a smaller payment series. **Impact** presents linked findings, their scope and citations. A missing amount appears as unreported. Country totals retain signed adjustments and payments with undisclosed program names.
 
-**Annual figures and sources** contains exact year-by-year amounts. **Research archive** opens the earlier agency tree, financing instruments, evaluation search trail and country talking points. **Download country data** includes both the refreshed spending series and the archived evidence. The HTML embeds the data, fonts, charts and map for offline use. Publisher links open online.
+**Annual figures and sources** contains exact year-by-year amounts. **Research archive** opens the earlier agency tree, financing instruments, evaluation search trail and country talking points. **Download country data** includes both the refreshed spending series and the archived evidence.
+
+Start with [the evidence brief](docs/Evidence.md) for cited examples from Honduras, Niger, the Philippines, Mozambique and Ethiopia. The [open-source comparison](Open-Source%20Adoptions.md) explains the selections. Each input has a pinned archive URL, publisher reference and SHA-256 digest in the [source manifest](data/sources.tsv).
 
 To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and Python 3.11 or newer and run:
 
@@ -55,6 +59,8 @@ Read the [coverage findings](docs/Coverage.md) for the reconciliations against U
 Open `artifacts/coverage/Trade-over-Aid-coverage.html` for the offline heatmap or `artifacts/coverage/Country-year-coverage.pdf` for a printable comparison across all 250 jurisdictions. The same directory contains country-year observations and reconciliation CSVs, including amounts outside the current country registry. The audit reads the two databases and writes its own outputs. Run `Rscript tests/coverage_data.R` after sourcing `scripts/start-postgres.sh`, and use Python with Playwright and Chromium for `python tests/coverage_browser.py`.
 
 ## Build and use
+
+Build two PostgreSQL databases, export portable SQLite mirrors and generate a briefing for any of the 249 ISO 3166-1 countries and territories or Kosovo (XKX). Each database includes all 250 entries. See the country coverage table for the current number of program records by recipient and provider. The separate U.S. relationship register covers all 250 jurisdictions. An entry with no matching record means the included sources have no observation.
 
 Run these commands on Linux as an ordinary user with Bash, micromamba, curl, flock and sha256sum. They create a local Unix-socket PostgreSQL cluster and two regular databases. Run from the repository root.
 
