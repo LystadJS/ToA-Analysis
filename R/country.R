@@ -3,6 +3,9 @@ source("R/analyze.R")
 source("R/visualize.R")
 source("R/country_profile.R")
 source("R/evaluation_exports.R")
+source("R/project_traces.R")
+project_traces <- read_project_traces()
+china_review <- read_china_review()
 profile_db <- connect("toa_us")
 profile_table <- function(table) as.data.table(dbGetQuery(profile_db,paste0("SELECT * FROM toa.",table)))
 goods <- profile_table("us_goods_trade")
@@ -21,6 +24,11 @@ write_brief <- function(iso) {
     fwrite(combine(slot),file.path(out,paste0(slot,".csv")))
   }
   country_evaluation_files(evaluations,iso,out)
+  traces <- project_traces[iso3==iso]
+  fwrite(traces,file.path(out,"project_evidence.csv"),scipen=999)
+  for (name in names(china_review)) {
+    fwrite(china_review[[name]][iso3==iso],file.path(out,paste0("china_evaluation_",name,".csv")),scipen=999)
+  }
   fwrite(us$context,file.path(out,"trade_context.csv"))
   series <- series_for(us,cn)
   fwrite(series[order(series,year)],file.path(out,"annual_finance.csv"))
@@ -32,7 +40,7 @@ write_brief <- function(iso) {
   fmt <- function(x) format(x,big.mark=",",scientific=FALSE,trim=TRUE,digits=12)
   lines <- c(paste("#",us$coverage$name,"| Development finance and trade"),"",
     "Amounts are current U.S. dollars unless a source currency is shown. Reporting windows differ by source. The last fiscal year in a snapshot may be incomplete. Country allocations can fund implementing partners.",
-    "",profile_markdown(profile),"## Financing", "")
+    "",trace_markdown(traces),profile_markdown(profile),"## Financing", "")
   for (label in unique(series$series)) {
     available <- series[series==label & !is.na(value)][order(-year)]
     if (nrow(available)) {
@@ -80,6 +88,7 @@ write_brief <- function(iso) {
     }
   }
   lines <- c(lines,"","[Annual series](annual_finance.csv) · [Funding amounts and citations](finance.csv) · [Participation and project status](programs.csv)",
+             if (file.exists(file.path(out,"us_activity_disbursements.csv"))) "[U.S. disbursements by named activity and fiscal year](us_activity_disbursements.csv). Each row identifies the federal source record or the amount left unidentified. Country attribution can include payments to implementing partners.",
              "", "## Reported host-country results", "")
   # Lead with evaluated studies and direct trade measures. Include the full evidence table for every country.
   r <- combine("results")
@@ -116,7 +125,19 @@ write_brief <- function(iso) {
       }
     }
   }
-  lines <- c(lines,"","[Ranked programs and financing records](evaluation_programs.csv) · [Study findings](evaluation_findings.csv)",
+  lines <- c(lines,"","[Ranked U.S. programs and financing records](evaluation_programs.csv) · [U.S. study findings](evaluation_findings.csv)",
+    "","### China-financed facilities","")
+  ranked_china <- china_review$programs[iso3==iso]
+  if (!nrow(ranked_china)) lines <- c(lines,"No completed, individually priced GCDF facility qualified for this country’s ranking.")
+  for (j in seq_len(nrow(ranked_china))) {
+    item <- ranked_china[j]
+    lines <- c(lines,sprintf("%d. %s. %s. [Facility record](%s)",item$rank,item$title,item$status,item$citation))
+  }
+  for (j in which(china_review$reports$iso3==iso)) {
+    study <- china_review$reports[j]
+    lines <- c(lines,"",sprintf("%s %s [%s](%s)",study$summary,study$limitation,study$evaluator,study$url))
+  }
+  lines <- c(lines,"","[Ranked facilities](china_evaluation_programs.csv) · [Catalogue searches and candidates](china_evaluation_searches.csv) · [Reviewed studies](china_evaluation_reports.csv) · [Findings](china_evaluation_findings.csv)",
              "","[All indicators, baselines, targets, changes and evidence methods](results.csv)",
     "", "## Interpretation", "",
     "Monitoring and reported before/after changes can reflect other reforms and economic conditions. Country-level logistics observations provide context. A comparison-group estimate applies to its evaluated population. Results do not estimate the effect of joining Trade over Aid.",
@@ -142,6 +163,7 @@ if (toupper(args[1])=="ALL") {
   listing <- unique(coverage[,.(iso3,name)])[order(name)]
   writeLines(c("# Country evidence briefs","",
                "Each country folder contains a briefing, charts and the underlying records. Coverage counts include reported zeros, missing dollar amounts and source-coded statuses.",
+               "","Start with [Mozambique](MOZ/brief.md), [Kenya](KEN/brief.md), [the Philippines](PHL/brief.md), [Uganda](UGA/brief.md), [Peru](PER/brief.md) and [Sri Lanka](LKA/brief.md) for cases that link financing to observed results.",
                "","[Coverage by provider](coverage.csv)","",
                sprintf("- [%s (%s)](%s/brief.md)",listing$name,listing$iso3,listing$iso3)),
              "artifacts/countries/index.md")

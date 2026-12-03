@@ -13,6 +13,9 @@ import sys
 import zlib
 
 
+CONTEXT_SOURCES = {"import", "export", "census_goods", "schedule_c", "agoa", "ustr_fta", "unctad_bit"}
+
+
 def parse(text):
     return json.loads(text, parse_float=Decimal)
 
@@ -53,10 +56,17 @@ def verify_contributors(snap, countries):
                 cell[0] += int(cents)
                 cell[1] += 1
 
+    accounts = defaultdict(dict)
+    combined_accounts = Counter()
     with path.open() as stream:
         for r in csv.DictReader(stream):
             code = "XKX" if r["Country Code"] == "CS-KM" else r["Country Code"]
             if code in countries and r["Transaction Type Name"] == "Disbursements":
+                account = (r["Funding Agency Name"], r["Funding Account Name"], r["Funding Account ID"], int(r["Fiscal Year"]))
+                assert account not in accounts[code]
+                cents = Decimal(r["current_amount"]) * 100
+                accounts[code][account] = cents
+                combined_accounts[account] += cents
                 add(code, "funding_agency", int(r["Fiscal Year"]), r["Funding Agency Name"], Decimal(r["current_amount"]))
     for r in query("toa_us", """
         SELECT iso3, source_id, flow_year, actor, usd FROM toa.program p JOIN toa.finance f
@@ -94,6 +104,9 @@ def verify_contributors(snap, countries):
     combined = {}
     for scope, blob in panel["scopes"].items():
         data = parse(zlib.decompress(base64.b64decode(blob), wbits=47))
+        observed_accounts = {(r["actor"], r["account"], r["id"], r["year"]): r["cents"] for r in data["accounts"]}
+        assert len(observed_accounts) == len(data["accounts"])
+        assert observed_accounts == (combined_accounts if scope == "ALL" else accounts[scope]), scope
         cents = Counter()
         counts = Counter()
         for row in data["exim"]:
@@ -133,60 +146,73 @@ def verify_relationship_profiles(snap, countries):
     profiles = snap["profiles"]
     assert set(profiles) == set(countries)
     relationship_rows = {(r["iso3"], r["source_id"], r["name"]): r
-                         for r in query("toa_us", "SELECT * FROM toa.us_relationship")}
-    goods = {(r["iso3"], r["year"]): r for r in query("toa_us", """
-        SELECT iso3,year,sum(imports_usd) AS imports_usd,sum(exports_usd) AS exports_usd
-        FROM toa.us_goods_trade GROUP BY iso3,year
-    """)}
+                         for r in query("toa_us", "SELECT * FROM toa.us_relationship") if r["source_id"] not in CONTEXT_SOURCES}
     for code, profile in profiles.items():
-        for r in profile["agreements"] + profile["organizations"]:
+        for r in profile["relationships"] + profile["organizations"]:
             expected = relationship_rows.pop((code, r["source_id"], r["name"]))
-            assert r.keys() == expected.keys()
-            for key in expected:
-                if key == "detail" and r["source_id"] == "agoa":
-                    assert r[key].startswith(expected[key])
-                else:
-                    assert r[key] == expected[key], (code, key, r[key], expected[key])
-        for r in profile["goods"]:
-            db = goods.pop((code, r["year"]))
-            assert all(db[key] == r[key] for key in ("year","exports_usd","imports_usd"))
-        assert profile["trade"] and profile["assessment"]
+            assert r == expected, (code,r["name"])
+        assert "goods" not in profile and "trade" not in profile and profile["assessment"]
         bundle = parse(zlib.decompress(base64.b64decode(snap["bundles"][code]), wbits=47))
         results = {r["id"] for r in bundle["result"] if r["provider"] == "USA"}
         assert all(r["id"] in results and r["citation"] for r in profile["evidence"])
-    assert not relationship_rows and not goods
-    print("All 250 overview profiles match the U.S. relationship and bilateral goods tables; every displayed U.S. result resolves to its country record.")
+    assert not relationship_rows
+    print("All 250 country profiles reconcile with the retained relationship records; every displayed U.S. result resolves to its country record.")
 
 
-def verify_evaluation_bundles(snap, countries):
+def verify_evaluation_bundles(snap, countries, database="toa_us"):
     tables = {"programs": "evaluation_program", "reports":"evaluation_report", "searches":"evaluation_search",
               "findings":"evaluation_finding"}
-    assert set(snap["evaluations"]) == set(countries)
+    bundles=snap["evaluations"] if database=="toa_us" else snap["project_traces"]
+    assert set(bundles) == set(countries)
     rows = {key: defaultdict(list) for key in tables}
     for key, table in tables.items():
         sql = f"SELECT * FROM toa.{table}"
         if key == "findings":
             sql = "SELECT r.iso3,r.project_key,f.* FROM toa.evaluation_finding f JOIN toa.evaluation_report r USING(report_id)"
-        for r in query("toa_us",sql):
+        for r in query(database,sql):
             rows[key][r["iso3"]].append(r)
     def sorted_rows(records):
         return sorted(records,key=lambda r: (r.get("project_key",""),r.get("source_id",""),r.get("report_id",""),r.get("sequence",0)))
-    for code, blob in snap["evaluations"].items():
+    for code, blob in bundles.items():
         dossier = parse(zlib.decompress(base64.b64decode(blob), wbits=47))
+        if database=="toa_china":
+            dossier=dossier["china_review"]
         for key in tables:
             assert sorted_rows(dossier[key]) == sorted_rows(rows[key][code]), (code,key)
-    print("All 250 Results pages reconcile with the financing priorities, searches, reports and findings in PostgreSQL.")
+    print(database,"reconciled all 250 country reviews with the ranked facilities, searches, reports and findings.")
+
+
+def verify_federal_disbursements(snap, countries):
+    with Path("data/cache/official-country.csv").open(encoding="utf-8-sig", newline="") as stream:
+        records = list(csv.DictReader(stream))
+    expected = {(r["Country Code"].replace("CS-KM","XKX"), r["Fiscal Year"]): int(r["current_amount"])
+                for r in records if r["Transaction Type Name"] == "Disbursements"}
+    layer = snap["federalSpending"]
+    assert set(layer["scopes"]) == set(layer["totals"]) == set(countries)
+    for code, encoded in layer["scopes"].items():
+        view = parse(zlib.decompress(base64.b64decode(encoded)))
+        annual = {year: v for (recipient,year),v in expected.items() if recipient == code}
+        assert view["annual"] == annual and layer["totals"][code] == (sum(annual.values()) if annual else None)
+        named = Counter()
+        assert len({p["id"] for p in view["programs"]}) == len(view["programs"])
+        for program in view["programs"]:
+            named.update(program["years"])
+        for year, row in view["reconciliation"].items():
+            assert named[year] + row["unidentified"] == row["activity"] == annual.get(year,0)
+    print("Verified every embedded country payment series, map total and named activity subtotal against federal reporting.")
 
 
 def main(path):
     snap = read_snapshot(path)
     countries = {c["iso3"]: c for c in snap["countries"]}
+    verify_federal_disbursements(snap, countries)
     verify_evaluation_bundles(snap, countries)
+    verify_evaluation_bundles(snap, countries,"toa_china")
     verify_contributors(snap, countries)
     verify_relationship_profiles(snap, countries)
     sources = {s["source_id"]: s for s in snap["sources"]}
     tables = {"program": ("id",), "finance": ("program_id", "measure", "period_ref"),
-              "result": ("id",), "context": ("iso3", "source_id", "year")}
+              "result": ("id",)}
     rows = {name: {} for name in tables}
     assert set(countries) == set(snap["bundles"])
     for code, blob in snap["bundles"].items():
@@ -202,10 +228,9 @@ def main(path):
                 rows[table][key] = row
 
     queries = {
-        "program": "SELECT * FROM toa.program",
-        "finance": "SELECT p.iso3, f.* FROM toa.finance f JOIN toa.program p ON p.id=f.program_id",
-        "result": "SELECT p.iso3, r.* FROM toa.result r JOIN toa.program p ON p.id=r.program_id",
-        "context": "SELECT * FROM toa.context",
+        "program": "SELECT * FROM toa.program WHERE source_id <> 'agoa'",
+        "finance": "SELECT p.iso3, f.* FROM toa.finance f JOIN toa.program p ON p.id=f.program_id WHERE p.source_id <> 'agoa'",
+        "result": "SELECT p.iso3, r.* FROM toa.result r JOIN toa.program p ON p.id=r.program_id WHERE p.source_id <> 'agoa'",
     }
     all_sources = set()
     counts = Counter()
@@ -226,15 +251,17 @@ def main(path):
         assert all(c[field] == equity.get(code) for code, c in countries.items())
         assert all(c[field + "_complete"] == complete.get(code) for code, c in countries.items())
         for row in query(database, "SELECT * FROM toa.source"):
+            if row["source_id"] in CONTEXT_SOURCES:
+                continue
             all_sources.add(row["source_id"])
             assert sources[row["source_id"]] == row
-        expected = list(query(database, "SELECT * FROM toa.exclusions ORDER BY source_id,reason,label"))
+        expected = [r for r in query(database, "SELECT * FROM toa.exclusions ORDER BY source_id,reason,label") if r["source_id"] not in CONTEXT_SOURCES]
         assert [dict(provider=provider, **r) for r in expected] == [
             r for r in snap["exclusions"] if r["provider"] == provider
         ]
         for table, keys in tables.items():
             for row in query(database, queries[table]):
-                key = (None if table == "context" else provider, *(row[k] for k in keys))
+                key = (provider, *(row[k] for k in keys))
                 actual = rows[table][key]
                 if row != actual:
                     mismatch = {k: (v, actual.get(k)) for k, v in row.items() if v != actual.get(k)}
@@ -250,7 +277,7 @@ def main(path):
                 counts[table] += 1
     assert all_sources == set(sources)
     for table, index in rows.items():
-        assert counts[table] == len(index) * (2 if table == "context" else 1)
+        assert counts[table] == len(index)
     print(f"{len(countries)} country dossiers reconcile with PostgreSQL, including all "
           + ", ".join(f"{len(index):,} {table} records" for table, index in rows.items())
           + f", {len(sources)} sources and {len(snap['exclusions'])} country-matching exclusions.")

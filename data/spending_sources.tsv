@@ -1,0 +1,3 @@
+source_id	file_name	title	publisher_url	download_url	sha256
+official_country	official-country.csv	ForeignAssistance.gov country summary, September 2 2026 file	https://foreignassistance.gov/data	https://s3.amazonaws.com/files.explorer.devtechlab.com/us_foreign_aid_country.csv	4935f7356dc33a7911fcd4f5076eed3df053dfe711827eec45ad3952fdc1be04
+official_activity	official-complete.csv	ForeignAssistance.gov complete activity transactions, September 2 2026 file	https://foreignassistance.gov/data	https://s3.amazonaws.com/files.explorer.devtechlab.com/us_foreign_aid_complete.csv	db909dd045e0cd4100a89bd0810d5b9aa4222c9d6a049c2261248ec56fd2ba11

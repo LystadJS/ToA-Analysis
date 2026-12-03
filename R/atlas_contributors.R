@@ -22,6 +22,12 @@ atlas_exim_authorizations <- function(country) {
 # Attribution comes from the funding file. The sector vintage supplies a separate benchmark.
 atlas_contributors <- function(us) {
   manifest <- fread("data/atlas_sources.tsv")
+  source_file <- file.path("data/cache",manifest$file_name[1])
+  stopifnot(strsplit(system2("sha256sum",source_file,stdout=TRUE)," ")[[1]][1] == manifest$sha256[1])
+  funding <- fread(source_file)[`Transaction Type Name`=="Disbursements"]
+  funding[,iso3:=fifelse(`Country Code`=="CS-KM","XKX",`Country Code`)]
+  accounts <- funding[iso3 %in% us$country$iso3,.(iso3,actor=`Funding Agency Name`,account=`Funding Account Name`,
+    id=`Funding Account ID`,year=as.integer(`Fiscal Year`),cents=round(current_amount*100))]
   by_country <- copy(us$contribution)
   setnames(by_country,"source_id","source")
   overall <- by_country[,.(cents=if(all(is.na(cents))) NA_real_ else sum(cents,na.rm=TRUE),
@@ -36,6 +42,7 @@ atlas_contributors <- function(us) {
   stopifnot(fsetequal(exim_totals,us$contribution[source_id=="exim",.(iso3,year,cents,records=as.integer(records))]))
   bundle <- function(code) {
     values <- list(rows=all_rows[iso3==code,.(source,year,actor,cents,known,records)][order(source,year,actor)],
+                   accounts=if(code=="ALL") accounts[,.(cents=sum(cents)),by=.(actor,account,id,year)] else accounts[iso3==code,.(actor,account,id,year,cents)],
                    benchmark=annual[iso3==code,.(year,total_cents)][order(year)],
                    exim=if(code=="ALL") exim else exim[iso3==code])
     jsonlite::base64_enc(memCompress(charToRaw(enc2utf8(as.character(json(values)))),type="gzip"))

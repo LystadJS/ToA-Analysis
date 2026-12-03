@@ -1,8 +1,12 @@
-import { evaluationReview, reviewSources } from './evaluations.js';
-import { countryProfile } from './profile.js';
+import { mountDiplomat } from './diplomat.js';
+import { mountProjectTrace } from './project-traces.js';
+import { mountProgramResearch } from './program-research.js';
+import { projectFindings, talkingPoints } from './talking-points.js';
+import { evaluationReview, projectStudies, reviewSources } from './evaluations.js';
+import { mountAgencyTree } from './agency-tree.js';
 import { plotGrid } from './plot-grid.js';
 import { esc, fmt, compact, missing, present, num, money, safeLink } from './format.js';
-import { contributorPreview, contributorView } from './contributors.js';
+import { contributorView } from './contributors.js';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 import { decompressSync, strFromU8 } from 'fflate';
@@ -18,7 +22,7 @@ const contributorPrefs = { scope: 'country', source: 'funding_agency', year: nul
 const donors = { USA: 'United States', CHN: 'China' };
 const sourceNames = {
   greenbook: 'Greenbook',
-  dfc: 'DFC',
+  dfc: 'DFC', exim:'Export-Import Bank', funding_agency:'ForeignAssistance.gov · funding file',
   fa: 'ForeignAssistance.gov · archived country file',
   us_sector_review: 'ForeignAssistance.gov · sector file', kenya_debt: 'Kenya National Treasury', pacific: 'Lowy Pacific Aid Map', mcc_calendar: 'MCC compact calendars',
   sector: 'USAID GeoCenter',
@@ -27,34 +31,16 @@ const sourceNames = {
   ppi: 'World Bank PPI',
   gates: 'Gates Foundation',
   mcc: 'MCC indicators',
-  agoa: 'AGOA',
   ftf: 'Feed the Future',
   moz: 'MCC evaluation',
-  export: 'World Bank',
-  import: 'World Bank',
 };
-const state = {
-  code: 'HND',
-  tab: 'Overview',
-  provider: 'all',
-  source: 'all',
-  query: '',
-  page: 0,
-};
-const tabs = ['Overview', 'U.S. contributors', 'Funding', 'Results', 'Programs', 'Trade context'];
+const state = {code:null};
 const icons = {
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
   pin: '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/>',
   reset: '<path d="M4 9a8 8 0 1 1 1 9M4 3v6h6"/>',
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
-  Overview:
-    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
-  'U.S. contributors': '<path d="M4 4v16h17M7 7h12M7 11h8M7 15h4"/>',
-  Funding: '<path d="M3 20h18M6 16v-5m6 5V4m6 12V8"/>',
-  Results: '<path d="M4 18 9 12l4 2 7-9m-6 0h6v6"/>',
-  Programs:
-    '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h8M8 12h8m-8 4h5"/>',
-  'Trade context': '<path d="M3 8h17m-5-5 5 5-5 5M21 16H4m5 5-5-5 5-5"/>',
+
 };
 const icon = (name) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
@@ -73,6 +59,10 @@ const coverage = (c) =>
         ? 'China only'
         : 'No records';
 const mapKeys = {
+  payments: {
+    'No report':'#cfd6d0', 'Below $100M':'#b2d2c1', '$100M–$1B':'#80b4a0',
+    '$1B–$10B':'#438d7d', '$10B or more':'#1d6057',
+  },
   coverage: {
     'Both providers': '#a2c3aa',
     'U.S. only': '#729db5',
@@ -88,6 +78,10 @@ const mapKeys = {
   },
 };
 function mapCategory(c) {
+  if ($('mapMode').value === 'payments') {
+    const n = snap.federalSpending.totals[c.iso3];
+    return n == null ? 'No report' : n < 1e8 ? 'Below $100M' : n < 1e9 ? '$100M–$1B' : n < 1e10 ? '$1B–$10B' : '$10B or more';
+  }
   if ($('mapMode').value === 'coverage') return coverage(c);
   if (c.us_equity == null || c.cn_equity == null) return 'No paired amounts';
   if (!c.us_equity_complete || !c.cn_equity_complete) return 'Incomplete sponsor disclosures';
@@ -97,9 +91,9 @@ function mapCategory(c) {
 function color(c) {
   return mapKeys[$('mapMode').value][mapCategory(c)];
 }
-const buttons = ['sourcesBtn', 'methodsBtn'];
+
 let localContributions, overallContributions;
-let data, review, programs, byFinance, byResult, series, pageRows, focused;
+let federal, data, review, trace, programs, byFinance, byResult, series, findings, focused;
 function decodeBundle(blob) {
   const bytes = Uint8Array.from(atob(blob), (c) =>
     c.charCodeAt(0),
@@ -127,6 +121,13 @@ function aggregate(rows) {
     value: known.length ? known.reduce((a, f) => a + f.usd, 0) : null,
   };
 }
+const contributorSeries = [
+  ['funding_agency','Federal payments by funding agency','FY'],
+  ['dfc','Development finance commitments or exposure','FY'],
+  ['exim','Export credit authorizations','FY'],
+  ['ppi','Disclosed U.S. sponsor equity at financial close','CY'],
+  ['gates','Foundation grant commitments','CY'],
+].map(([id,label,period]) => ({id,label,period,provider:'USA',contributor:true}));
 const definitions = [
   {
     id: 'us_sector_review',
@@ -147,8 +148,20 @@ const definitions = [
     label: 'Adjusted official commitments',
     period: 'CY',
   },
+  ...contributorSeries,
 ];
 function annual(def) {
+  if (def.contributor) {
+    const years = new Map();
+    for (const r of localContributions.rows.filter(r => r.source === def.id)) {
+      if (!years.has(r.year)) years.set(r.year,{year:r.year,cents:0,known:0,n:0});
+      const point = years.get(r.year);
+      point.known += r.known;
+      point.n += r.records;
+      point.cents += r.cents ?? 0;
+    }
+    return [...years.values()].sort((a,b) => a.year-b.year).map(r => ({...r,value:r.known ? r.cents/100 : null}));
+  }
   const groups = new Map();
   for (const f of data.finance) {
     if (
@@ -199,7 +212,7 @@ function addGeo(node, code) {
             (c.us_equity == null ? 'no disclosed total' : money(c.us_equity)) +
             ' · China ' +
             (c.cn_equity == null ? 'no disclosed total' : money(c.cn_equity))
-          : c.name + ' · ' + coverage(c);
+          : $('mapMode').value === 'payments' ? c.name + ' · ' + (snap.federalSpending.totals[code] == null ? 'No report' : compact.format(snap.federalSpending.totals[code])) : c.name + ' · ' + coverage(c);
       tip.hidden = false;
       tip.style.left =
         Math.max(
@@ -239,6 +252,7 @@ function paintMap() {
         `<span><i style="background:${fill}"></i>${label}</span>`,
     )
     .join('');
+  if (mode === 'payments') $('legend').insertAdjacentHTML('afterbegin','<b>Cumulative · FY 2001–26 (partial)</b>');
   if (mode === 'equity')
     $('legend').insertAdjacentHTML(
       'afterbegin',
@@ -247,7 +261,7 @@ function paintMap() {
 }
 $('mapMode').onchange = paintMap;
 paintMap();
-const marker = layer.append('g').attr('class', 'marker');
+const marker = layer.append('g').attr('class', 'marker').attr('display', 'none');
 const badge = marker.append('g');
 badge
   .append('circle')
@@ -409,49 +423,76 @@ document.addEventListener('keydown', (e) => {
 function choose(code, fromSearch = false) {
   const c = countries.get(code);
   if (!c) return;
-  const changed = state.code !== code;
-  state.code = code;
-  state.page = 0;
-  state.query = '';
-  state.provider = 'all';
-  state.source = 'all';
   closeSearch();
   $('search').value = '';
+  $('maptip').hidden = true;
   if (fromSearch) svg.call(zoomer.transform, zoomIdentity);
-  if (changed || !data) {
+  const opening = state.code === null;
+  const oldMap = opening ? $('map').getBoundingClientRect() : null;
+  if (state.code !== code) {
+    state.code = code;
     data = decodeBundle(snap.bundles[code]);
     review = decodeBundle(snap.evaluations[code]);
+    trace = decodeBundle(snap.project_traces[code]);
+    mountProjectTrace($('projectTrace'),trace,catalogue);
+    findings = projectFindings(snap.programResearch,code);
     localContributions = decodeBundle(snap.contributors.scopes[code]);
-    Object.assign(contributorPrefs, { scope: 'country', year: null, actor: null, timeline: 'leaders', expanded: false, eximPage: 0 });
+    Object.assign(contributorPrefs, {scope:'country',source:'funding_agency',year:null,actor:null,timeline:'leaders',expanded:false,eximPage:0});
     programs = new Map(data.program.map((p) => [key(p.provider, p.id), p]));
     byFinance = indexRows(data.finance, 'program_id');
     byResult = indexRows(data.result, 'program_id');
     series = Object.fromEntries(definitions.map((d) => [d.id, annual(d)]));
+    federal = decodeBundle(snap.federalSpending.scopes[code]);
+    $('researchArchive').open = false;
+    $('evidence').replaceChildren();
+    mountDiplomat(federal,snap.federalSpending,c,findings,review,snap.programResearch, data, catalogue, resultValue);
   }
+  document.body.classList.remove('world-view');
+  $('countryPage').hidden = $('countryCard').hidden = false;
   $('countryName').textContent = c.name;
   $('location').textContent = c.region + ' · ' + code;
+  marker.attr('display',null);
   mark(c);
-  renderProfile();
-  renderEvidence();
+  window.scrollTo(0,0);
+  $('countryName').focus({preventScroll:true});
+  if (opening && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const box = $('map').getBoundingClientRect();
+    const dx = oldMap.x + oldMap.width / 2 - box.x - box.width / 2;
+    const dy = oldMap.y + oldMap.height / 2 - box.y - box.height / 2;
+    const scale = Math.min(oldMap.width / 1000,oldMap.height / 485) / Math.min(box.width / 1000,box.height / 485);
+    $('map').animate([{transform:`translate(${dx}px,${dy}px) scale(${scale})`},{transform:'none'}],
+      {duration:320,easing:'ease-out'});
+  }
   $('announce').textContent =
     c.name +
-    ' selected. ' +
-    c.us +
-    ' U.S. and ' +
-    c.cn +
-    ' Chinese source records.';
+    ' selected.';
 }
-function renderProfile() {
-  $('profileStats').innerHTML = ['USA', 'CHN']
-    .map((provider) => {
-      const order = provider === 'USA' ? ['us_sector_review', 'greenbook'] : ['clg', 'gcdf'];
-      const id = order.find((id) => series[id].length),
-        r = id ? series[id].at(-1) : null;
-      const def = definitions.find((d) => d.id === id);
-      return `<div class="profileStat"><div class="statLine">${providerBadge(provider)}<span class="metric ${r?.value == null ? 'empty' : ''}">${r?.value != null ? compact.format(r.value) : r ? 'Undisclosed' : 'No observation'}</span></div><p class="statNote">${r ? `${esc(def.label)} · ${def.period} ${r.year}${r.known < r.n ? ` · ${r.known}/${r.n} amounts disclosed` : ''}` : 'No annual public finance figure in the selected series'}</p></div>`;
-    })
-    .join('');
-}
+$('world').onclick = () => {
+  state.code = null;
+  document.body.classList.add('world-view');
+  $('countryPage').hidden = $('countryCard').hidden = true;
+  $('evidence').replaceChildren();
+  $('map').getAnimations().forEach(animation => animation.cancel());
+  marker.attr('display','none');
+  svg.selectAll('.geo.active').classed('active',false);
+  svg.call(zoomer.transform,zoomIdentity);
+  closeSearch();
+  window.scrollTo(0,0);
+  $('search').focus({preventScroll:true});
+  closeSearch();
+  $('announce').textContent = 'World map. Select a country.';
+};
+const shortcut = $('caseShortcut');
+shortcut.onchange = () => {
+  const code = shortcut.value;
+  if (!code) return;
+  choose(code,true);
+  const pick = $('tracePick');
+  pick.value = shortcut.selectedOptions[0].dataset.case;
+  pick.dispatchEvent(new Event('change'));
+  shortcut.value = '';
+  $('traceTitle').focus();
+};
 function download(name, contents, type) {
   const url = URL.createObjectURL(new Blob([contents], { type })),
     a = document.createElement('a');
@@ -464,11 +505,12 @@ $('download').onclick = () => {
   const ids = new Set([
     'iso',
     ...data.program.map((r) => r.source_id),
-    ...snap.profiles[state.code].agreements.map(r => r.source_id),
+    ...snap.profiles[state.code].relationships.map(r => r.source_id),
     ...snap.profiles[state.code].organizations.map(r => r.source_id),
-    ...(snap.profiles[state.code].goods.length ? ['census_goods','schedule_c'] : []),
+    ...localContributions.rows.map(r => r.source),
     ...reviewSources, ...review.programs.map(r => r.source_id), ...review.reports.map(r => r.source_id),
-    ...data.context.map((r) => r.source_id),
+    ...trace.china_review.programs.map(r => r.source_id), ...trace.china_review.reports.map(r => r.source_id),
+
     ...data.result.map((r) => r.timing_source_id).filter(Boolean),
   ]);
   download(
@@ -480,7 +522,15 @@ $('download').onclick = () => {
         code_system: countries.get(state.code).code_system,
         sources: snap.sources.filter(s => ids.has(s.source_id)),
         us_relationship_profile: snap.profiles[state.code],
+        federal_disbursements: federal,
+        disbursements_publisher: 'https://foreignassistance.gov/data',
+        disbursements_file_date: snap.federalSpending.published,
         post_completion_review: review,
+        project_evidence: trace.claims,
+        china_post_completion_review: trace.china_review,
+        project_evaluation_findings: findings.studies,
+        reported_project_findings: findings.reported,
+        talking_points: countryTalkingPoints(),
         us_contributors: localContributions,
         ...data,
       },
@@ -489,21 +539,6 @@ $('download').onclick = () => {
     ),
     'application/json',
   );
-};
-$('tabs').innerHTML = tabs
-  .map((t) => `<button data-tab="${t}">${icon(t)} ${t}</button>`)
-  .join('');
-function activate(tab, source = 'all') {
-  state.tab = tab;
-  state.source = source;
-  state.query = '';
-  state.provider = 'all';
-  state.page = 0;
-  renderEvidence();
-}
-$('tabs').onclick = (e) => {
-  const t = e.target.closest('[data-tab]');
-  if (t) activate(t.dataset.tab);
 };
 function section(title, sub = '', tools = '') {
   return `<div class="sectionhead"><div><h2 class="sectiontitle">${esc(title)}</h2>${sub ? `<p class="sectionnote">${esc(sub)}</p>` : ''}</div>${tools}</div>`;
@@ -548,23 +583,11 @@ function equity() {
   const top = Math.max(1, ...vals.map((r) => r.value ?? 0));
   return `<section class="panel"><h3>Infrastructure sponsor equity</h3><p class="hint">Disclosed subtotal for listed stakes at financial close · 1999–2023 · includes state-owned sponsors</p>${vals.map((r, i) => `<div class="equityrow"><div>${providerBadge(i ? 'CHN' : 'USA')}<b>${r.value !== null ? compact.format(r.value) : r.n ? 'Undisclosed' : 'No records'}</b></div><div class="track ${i ? 'chn' : ''}"><b style="width:${((r.value ?? 0) / top) * 100}%"></b></div><small>${r.known} of ${r.n} sponsor records disclose equity</small></div>`).join('')}<button class="linkBtn" data-jump="Funding" data-filter="ppi">Inspect sponsor records →</button></section>`;
 }
-function featured() {
-  const eligible = data.result
-    .filter(
-      (r) =>
-        r.actual != null && (parent(r).source_id !== 'mcc' || r.observed_year != null) &&
-        ['Outcome', 'Output', 'Preference use'].includes(r.level),
-    )
-    .sort(rankResults);
-  const r = eligible[0];
-  if (r?.provider === 'USA' && snap.profiles[state.code].evidence.some(e => e.id === r.id)) return '';
-  return `<section class="panel"><h3>Reported country result</h3>${r ? `<div class="featured"><span class="sourcetag">${donors[r.provider]} · ${esc(r.method)} · ${esc(sourceLabel(parent(r).source_id))}${r.observed_year ? ' · ' + r.observed_year : ' · Observation year unreported'}</span><p class="value">${esc(resultValue(r))}</p><h4>${esc(r.indicator)}</h4></div><button class="linkBtn" data-record-kind="result" data-record-id="${esc(r.id)}" data-provider="${r.provider}">Read evidence and source →</button>` : '<p class="emptymsg">No numeric outcome, output or preference-use observation in this release.</p>'}</section>`;
-}
 function history(def) {
   const rows = series[def.id],
     known = rows.filter((r) => r.value != null);
   let chart = '<p class="emptymsg">No disclosed annual amount.</p>';
-  if (known.length) {
+  if (known.length && !(def.id === 'us_sector_review' && snap.briefing_charts[state.code])) {
     const years = rows.map((r) => r.year),
       low = Math.min(0, ...known.map((r) => r.value)),
       high = Math.max(0, ...known.map((r) => r.value));
@@ -580,7 +603,11 @@ function history(def) {
       ${known.map((r) => `<line x1="${x(r.year)}" x2="${x(r.year)}" y1="${y(0)}" y2="${y(r.value)}" stroke="${def.provider === 'USA' ? '#327b78' : '#a55732'}" stroke-width="${Math.min(9, 170 / Math.max(1, hi - lo))}"/><circle cx="${x(r.year)}" cy="${y(r.value)}" r="2.8" fill="${def.provider === 'USA' ? '#327b78' : '#a55732'}"><title>${r.year} · ${money(r.value)} · ${r.known}/${r.n} amounts</title></circle>`).join('')}
       ${yearTicks.map((year) => `<text class="chartlabel" x="${x(year)}" y="91" text-anchor="middle">${year}</text>`).join('')}</svg>`;
   }
-  return `<section class="panel"><span class="sourcetag">${donors[def.provider]} · ${esc(sourceLabel(def.id))}</span><h3>${esc(def.label)}</h3>${chart}<button class="linkBtn" data-history="${def.id}">Annual values →</button></section>`;
+  if (def.id === 'us_sector_review' && snap.briefing_charts[state.code]) {
+    chart = `<img class="fundingPlot" src="data:image/png;base64,${snap.briefing_charts[state.code]}" alt="Annual U.S. disbursements in millions of current dollars. Exact figures follow under Annual values.">`;
+  }
+  const last = known.at(-1);
+  return `<section class="panel"><span class="sourcetag">${donors[def.provider]} · ${esc(sourceLabel(def.id))}</span><h3>${esc(def.label)}</h3>${last ? `<p class="figureTotal">${compact.format(last.value)} <small>· ${def.period} ${last.year}${last.known < last.n ? " · partial disclosure" : ""}</small></p>` : ""}${chart}<button class="linkBtn" data-history="${def.id}">Annual values →</button></section>`;
 }
 function paymentsOverview() {
   const draws = data.finance.filter(f => f.measure === 'borrower-reported drawdown');
@@ -596,16 +623,22 @@ function paymentsOverview() {
     (draws.length ? `<p>Kenya’s Treasury reports ${draws.length} facility drawdowns. ${lines.join(' · ')}</p><button class="linkBtn" data-jump="Funding" data-filter="kenya_debt">Inspect the facilities →</button>` : '') +
     (payments.length ? `<p>AidData reports ${payments.length} dated disbursement observations. These cover selected facilities.</p>` : '') + '</section>';
 }
-function overview() {
-  return (
-    section('Country overview') + countryProfile(snap.profiles[state.code], localContributions) + contributorPreview(localContributions) +
-    `<div class="overviewGrid">${equity()}${featured()}${paymentsOverview()}</div>` +
-    section(
-      'Public finance over time',
-      'Current U.S. dollars. Each series has its own scale, reporting basis and years of coverage.',
-    ) +
-    `<div class="charts">${definitions.map(history).join('')}</div>`
-  );
+function countryTalkingPoints() {
+  const otherResults = data.result.filter(r => r.provider === 'CHN' && r.actual != null &&
+    ['Outcome','Output'].includes(r.level)).sort(rankResults).map(r => {
+      const p = parent(r);
+      return {heading:p.name,text:r.indicator + ' · ' + resultValue(r) +
+        (r.observed_year ? ' (' + r.observed_year + ')' : '') + '. ' + (r.interpretation ?? ''),
+        source:donors[r.provider] + ' · ' + r.method + ' · ' + p.locator,
+        url:p.citation || catalogue.get(p.source_id).download_url,provider:r.provider,result:r.id};
+    });
+  return talkingPoints(snap.profiles[state.code], review, series.us_sector_review.filter(r => r.value != null).at(-1), catalogue, findings, countries.get(state.code), otherResults);
+}
+
+function pointsView() {
+  return '<ol class="pointList">' + countryTalkingPoints().map(p => `<li><strong>${esc(p.heading)}</strong>
+    <p>${esc(p.text)}</p>${p.anchor ? '<a href="#reviewMethods">Ranking and search methods</a>' : safeLink(p.url,p.source)}
+    ${p.result ? `<button class="linkBtn" data-record-kind="result" data-provider="${esc(p.provider ?? 'USA')}" data-record-id="${esc(p.result)}">Evidence details</button>` : ''}</li>`).join('') + '</ol>';
 }
 function renderContributors() {
   if (contributorPrefs.scope === 'all' && !overallContributions)
@@ -614,34 +647,6 @@ function renderContributors() {
   return contributorView(all ? overallContributions : localContributions, contributorPrefs, countries.get(state.code).name, catalogue);
 }
 
-function contextView() {
-  const rows = data.context;
-  if (!rows.length)
-    return (
-      section('Trade context') +
-      '<p class="bigempty">No national import or export lead-time observations in these releases.</p>'
-    );
-  const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => a - b),
-    values = new Map(rows.map((r) => [r.source_id + r.year, r.days]));
-  return (
-    section(
-      'Trade context',
-      'National median logistics lead times in survey years. These observations cover the country as a whole.',
-    ) +
-    `<div class="tablewrap"><table><thead><tr><th>Survey year</th><th>Import lead time</th><th>Export lead time</th></tr></thead><tbody>${years
-      .map(
-        (year) =>
-          `<tr><td>${year}</td>${['import', 'export']
-            .map((s) => {
-              const v = values.get(s + year);
-              return `<td>${v == null ? 'No observation' : num(v) + ' days'}</td>`;
-            })
-            .join('')}</tr>`,
-      )
-      .join('')}</tbody></table></div>
-    <p class="hint">World Bank Logistics Performance Index · ${safeLink(catalogue.get('import').publisher_url, 'Import series')} · ${safeLink(catalogue.get('export').publisher_url, 'Export series')}</p>`
-  );
-}
 const ledgerInfo = {
   Funding: {
     name: 'Funding records',
@@ -664,12 +669,14 @@ const ledgerInfo = {
   Programs: {
     name: 'Program records',
     type: 'program',
-    desc: 'Source records include projects, country accounts and trade-preference observations.',
+    desc: 'Source records include projects, sectors and funding accounts.',
     headers: ['Provider', 'Program or project', 'Channel', 'Year'],
   },
 };
-function ledger() {
-  const info = ledgerInfo[state.tab];
+function mountLedger(root, type, source = 'all') {
+  const state = {source,provider:'all',query:'',page:0};
+  const info = ledgerInfo[type];
+  let pageRows;
   const ids = [...new Set(data[info.type].map((row) => parent(row).source_id))];
   if (state.source !== 'all' && !ids.includes(state.source))
     ids.push(state.source);
@@ -677,112 +684,147 @@ function ledger() {
     .sort((a, b) => sourceLabel(a).localeCompare(sourceLabel(b)))
     .map((id) => `<option value="${esc(id)}">${esc(sourceLabel(id))}</option>`)
     .join('');
-  const filters = `<div class="filters"><input id="rowQuery" type="search" aria-label="Search records" placeholder="Search records" value="${esc(state.query)}"><select id="donor" aria-label="Filter by provider"><option value="all">Both providers</option><option value="USA">United States</option><option value="CHN">China</option></select><select id="sourceFilter" aria-label="Filter by source"><option value="all">All sources</option>${choices}</select></div>`;
-  return section(info.name, info.desc, filters) + '<div id="records"></div>';
-}
-function renderTable() {
-  const info = ledgerInfo[state.tab],
-    rows = data[info.type],
-    term = normalize(state.query);
-  pageRows = rows.filter((r) => {
-    if (state.provider !== 'all' && r.provider !== state.provider) return false;
-    const p = parent(r);
-    if (state.source !== 'all' && p.source_id !== state.source) return false;
-    if (!term) return true;
-    return normalize(
-      [
-        p.name,
-        p.id,
-        p.actor,
-        p.status,
-        p.channel,
-        p.sector,
-        p.source_id,
-        sourceLabel(p.source_id),
-        p.locator,
-        r.measure,
-        r.instrument,
-        r.period_ref,
-        r.id,
-        r.indicator,
-        r.method,
-        r.year ?? r.flow_year ?? r.observed_year,
-      ]
-        .filter(present)
-        .join(' '),
-    ).includes(term);
-  });
-  if (info.type === 'result') pageRows.sort(rankResults);
-  const total = pageRows.length,
-    pageSize = 12;
-  state.page = Math.min(
-    state.page,
-    Math.max(0, Math.ceil(total / pageSize) - 1),
-  );
-  const start = state.page * pageSize;
-  if (!total) {
-    $('records').innerHTML =
-      '<p class="bigempty">' +
-      (rows.length
-        ? 'No records match these filters.'
-        : 'No ' + esc(info.name.toLowerCase()) + ' in these releases.') +
-      '</p>';
-    return;
+  const filters = `<div class="filters"><input data-field="query" type="search" aria-label="Search records" placeholder="Search records" value="${esc(state.query)}"><select data-field="provider" aria-label="Filter by provider"><option value="all">Both providers</option><option value="USA">United States</option><option value="CHN">China</option></select><select data-field="source" aria-label="Filter by source"><option value="all">All sources</option>${choices}</select></div>`;
+  root.innerHTML = section(info.name,info.desc,filters) + '<div class="records"></div>';
+  const records = root.querySelector('.records');
+  for (const input of root.querySelectorAll('[data-field]')) {
+    const field = input.dataset.field;
+    input.value = state[field];
+    input.addEventListener(field === 'query' ? 'input' : 'change', () => {
+      state[field] = input.value;
+      state.page = 0;
+      renderTable();
+    });
   }
-  const body = pageRows
-    .slice(start, start + pageSize)
-    .map((r, i) => {
-      const p = parent(r),
-        main = info.type === 'result' ? r.indicator : p.name;
-      const rest =
-        info.type === 'finance'
-          ? `<td>${esc(r.measure)}</td><td>${esc(r.period_ref)}</td><td class="mnum">${esc(reportedMoney(r))}</td>`
-          : info.type === 'result'
-            ? `<td>${esc(r.method)}</td><td class="mnum">${esc(resultValue(r))}</td>`
-            : `<td>${esc(p.channel)}</td><td>${p.year ?? missing}</td>`;
-      return `<tr><td>${providerBadge(r.provider)}</td><td><button class="rowlink" data-row="${start + i}">${esc(main)}</button><div class="sourceLine">${esc(sourceLabel(p.source_id))}</div></td>${rest}</tr>`;
-    })
-    .join('');
-  $('records').innerHTML =
-    `<div class="tablewrap"><table><thead><tr>${info.headers.map((t) => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div>
-    <div class="pager"><span>${fmt.format(start + 1)}–${fmt.format(Math.min(start + pageSize, total))} of ${fmt.format(total)}</span><button class="smallbtn" data-page="-1" ${start === 0 ? 'disabled' : ''}>Previous</button><button class="smallbtn" data-page="1" ${start + pageSize >= total ? 'disabled' : ''}>Next</button></div>`;
-}
-function renderEvidence() {
-  $('tabs')
-    .querySelectorAll('button')
-    .forEach((b) =>
-      b.setAttribute('aria-current', String(b.dataset.tab === state.tab)),
+  root.onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    if (button.dataset.row != null) openRecord(pageRows[Number(button.dataset.row)],info.type);
+    if (button.dataset.page) {
+      state.page += Number(button.dataset.page);
+      renderTable();
+    }
+  };
+  renderTable();
+  function renderTable() {
+    const rows = data[info.type],
+      term = normalize(state.query);
+    pageRows = rows.filter((r) => {
+      if (state.provider !== 'all' && r.provider !== state.provider) return false;
+      const p = parent(r);
+      if (state.source !== 'all' && p.source_id !== state.source) return false;
+      if (!term) return true;
+      return normalize(
+        [
+          p.name,
+          p.id,
+          p.actor,
+          p.status,
+          p.channel,
+          p.sector,
+          p.source_id,
+          sourceLabel(p.source_id),
+          p.locator,
+          r.measure,
+          r.instrument,
+          r.period_ref,
+          r.id,
+          r.indicator,
+          r.method,
+          r.year ?? r.flow_year ?? r.observed_year,
+        ]
+          .filter(present)
+          .join(' '),
+      ).includes(term);
+    });
+    if (info.type === 'result') pageRows.sort(rankResults);
+    const total = pageRows.length,
+      pageSize = 12;
+    state.page = Math.min(
+      state.page,
+      Math.max(0, Math.ceil(total / pageSize) - 1),
     );
-  $('evidence').innerHTML =
-    state.tab === 'Overview'
-      ? overview()
-      : state.tab === 'U.S. contributors'
-        ? renderContributors()
-        : state.tab === 'Trade context'
-        ? contextView()
-        : (state.tab === 'Results' ? evaluationReview(review, countries.get(state.code), snap.reviewed_countries.map(code => countries.get(code)), catalogue) : '') + ledger();
-  const jump = document.getElementById('evaluationCountry');
-  if (jump) jump.onchange = () => { if (jump.value) choose(jump.value, true); };
-  if (ledgerInfo[state.tab]) {
-    $('sourceFilter').value = state.source;
-    $('sourceFilter').onchange = (e) => {
-      state.source = e.target.value;
-      state.page = 0;
-      renderTable();
-    };
-    $('donor').value = state.provider;
-    $('donor').onchange = (e) => {
-      state.provider = e.target.value;
-      state.page = 0;
-      renderTable();
-    };
-    $('rowQuery').oninput = (e) => {
-      state.query = e.target.value;
-      state.page = 0;
-      renderTable();
-    };
-    renderTable();
+    const start = state.page * pageSize;
+    if (!total) {
+      records.innerHTML =
+        '<p class="bigempty">' +
+        (rows.length
+          ? 'No records match these filters.'
+          : 'No ' + esc(info.name.toLowerCase()) + ' in these releases.') +
+        '</p>';
+      return;
+    }
+    const body = pageRows
+      .slice(start, start + pageSize)
+      .map((r, i) => {
+        const p = parent(r),
+          main = info.type === 'result' ? r.indicator : p.name;
+        const rest =
+          info.type === 'finance'
+            ? `<td>${esc(r.measure)}</td><td>${esc(r.period_ref)}</td><td class="mnum">${esc(reportedMoney(r))}</td>`
+            : info.type === 'result'
+              ? `<td>${esc(r.method)}</td><td class="mnum">${esc(resultValue(r))}</td>`
+              : `<td>${esc(p.channel)}</td><td>${p.year ?? missing}</td>`;
+        return `<tr><td>${providerBadge(r.provider)}</td><td><button class="rowlink" data-row="${start + i}">${esc(main)}</button><div class="sourceLine">${esc(sourceLabel(p.source_id))}</div></td>${rest}</tr>`;
+      })
+      .join('');
+    records.innerHTML =
+      `<div class="tablewrap"><table><thead><tr>${info.headers.map((t) => '<th>' + t + '</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div>
+      <div class="pager"><span>${fmt.format(start + 1)}–${fmt.format(Math.min(start + pageSize, total))} of ${fmt.format(total)}</span><button class="smallbtn" data-page="-1" ${start === 0 ? 'disabled' : ''}>Previous</button><button class="smallbtn" data-page="1" ${start + pageSize >= total ? 'disabled' : ''}>Next</button></div>`;
   }
+}
+
+function renderEvidence() {
+  const c = countries.get(state.code);
+  const defs = definitions.filter(d => series[d.id].length);
+  const principal = defs.filter(d => !d.contributor);
+  const secondary = defs.filter(d => d.contributor);
+  const chartPanels = list => '<div class="charts">' + list.map(history).join('') + '</div>';
+  const overview = [data.finance.some(f => parent(f).source_id === 'ppi') ? equity() : '', paymentsOverview()].filter(Boolean);
+  const led = kind => `<details id="ledger-${kind}" class="disclosure"><summary>Browse ${ledgerInfo[kind].name.toLowerCase()}</summary><div></div></details>`;
+  $('evidence').innerHTML = `
+    <section id="funding" class="chapter"><h2>Funding and longitudinal trends</h2>
+      ${principal.length ? chartPanels(principal) : secondary.length ? chartPanels(secondary) : '<p class="emptymsg">No annual financing series is available for this country in the included sources.</p>'}
+      ${principal.length && secondary.length ? `<details class="disclosure"><summary>Additional U.S. financing series (${secondary.length})</summary>${chartPanels(secondary)}</details>` : ''}
+      ${overview.length ? `<div class="overviewGrid">${overview.join('')}</div>` : ''}
+      ${led('Funding')}</section>
+    <section id="agencies" class="chapter"><h2>U.S. contributors and programs</h2><div id="agencyTree"></div>
+      <details class="disclosure" id="contributionDetail"><summary>Annual amounts and shares by contributor</summary><div id="contributionView"></div></details>
+      ${led('Programs')}</section>
+    <section id="projects" class="chapter"><h2>Named projects and evaluations</h2>
+      ${projectStudies(review,findings,catalogue)}
+      <details class="disclosure" id="screening"><summary>Ranked projects and evaluation search records</summary>
+        ${evaluationReview(review,c,snap.reviewed_countries.map(code => countries.get(code)),catalogue)}</details>
+      ${led('Results')}
+      <details class="disclosure" id="researchDetail"><summary>Explore all program research and sources</summary><div id="researchTables"></div></details></section>
+    <section id="points" class="chapter"><h2>Talking points</h2>${pointsView()}</section>`;
+  mountAgencyTree($('agencyTree'),data.program,localContributions,review,snap.profiles[state.code],catalogue);
+  for (const kind of Object.keys(ledgerInfo)) {
+    const el = $('ledger-' + kind);
+    el.ontoggle = () => {
+      if (el.open && !el.lastElementChild.childElementCount) mountLedger(el.lastElementChild,kind);
+    };
+  }
+  $('contributionDetail').ontoggle = () => {
+    if ($('contributionDetail')?.open && !$('contributionView').childElementCount) updateContributors();
+  };
+  $('researchDetail').ontoggle = () => {
+    if ($('researchDetail')?.open && !$('researchTables').childElementCount) mountProgramResearch($('researchTables'),snap.programResearch,c);
+  };
+  $('evaluationCountry').onchange = e => {
+    if (!e.target.value) return;
+    choose(e.target.value,true);
+    $('researchArchive').open = true;
+    if (!$('evidence').childElementCount) renderEvidence();
+    $('screening').open = true;
+    $('screening').scrollIntoView();
+  };
+}
+$('researchArchive').ontoggle = () => {
+  if (state.code && $('researchArchive').open && !$('evidence').childElementCount) renderEvidence();
+};
+function updateContributors() {
+  $('contributionView').innerHTML = renderContributors();
 }
 function dl(fields) {
   return (
@@ -942,15 +984,19 @@ $('evidence').addEventListener('change', (e) => {
       contributorPrefs.timeline = 'leaders';
     }
   }
-  renderEvidence();
+  updateContributors();
   document.querySelector('[data-contributor-filter="' + name + '"]')?.focus({preventScroll:true});
 });
 $('evidence').addEventListener('click', (e) => {
+  if (e.target.closest('a[href="#reviewMethods"]')) {
+    $('screening').open = $('reviewMethods').open = true;
+    return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   if (b.hasAttribute('data-exim-page')) {
     contributorPrefs.eximPage += Number(b.dataset.eximPage);
-    renderEvidence();
+    updateContributors();
     const next = document.querySelector(`[data-exim-page="${b.dataset.eximPage}"]:not(:disabled)`);
     (next ?? document.querySelector('[data-exim-page]:not(:disabled)'))?.focus({preventScroll:true});
     return;
@@ -958,21 +1004,20 @@ $('evidence').addEventListener('click', (e) => {
   if (b.hasAttribute('data-contributor-actor') || b.hasAttribute('data-more-contributors')) {
     if (b.hasAttribute('data-more-contributors')) contributorPrefs.expanded = !contributorPrefs.expanded;
     else contributorPrefs.actor = b.dataset.contributorActor;
-    renderEvidence();
+    updateContributors();
     const selector = b.hasAttribute('data-more-contributors') ? '[data-more-contributors]' : '[data-contributor-actor][aria-pressed="true"]';
     document.querySelector(selector)?.focus({preventScroll:true});
     return;
   }
-  if (b.dataset.chartSource) {
-    Object.assign(contributorPrefs, {scope:'country', source:b.dataset.chartSource,
-      timeline:b.dataset.chartActor || 'leaders', actor:b.dataset.chartActor || null, year:null, expanded:false, eximPage:0});
-    activate('U.S. contributors');
-    document.querySelector('.orgTimeline')?.scrollIntoView({block:'start'});
+  if (b.dataset.program) {
+    openRecord(programs.get(key(b.dataset.provider,b.dataset.program)),'program');
     return;
   }
-  if (b.dataset.jump) {
-    activate(b.dataset.jump, b.dataset.filter);
-    $('tabs').scrollIntoView({ block: 'nearest' });
+  if (b.dataset.jump && ledgerInfo[b.dataset.jump]) {
+    const el = $('ledger-' + b.dataset.jump);
+    el.open = true;
+    mountLedger(el.lastElementChild,b.dataset.jump,b.dataset.filter);
+    el.scrollIntoView({block:'start'});
     return;
   }
   if (b.dataset.history) {
@@ -986,24 +1031,16 @@ $('evidence').addEventListener('click', (e) => {
     openRecord(r, 'result');
     return;
   }
-  if (b.dataset.row !== undefined) {
-    openRecord(pageRows[Number(b.dataset.row)], ledgerInfo[state.tab].type);
-    return;
-  }
-  if (b.dataset.page) {
-    state.page += Number(b.dataset.page);
-    renderTable();
-  }
 });
 function sources() {
   const ids = new Set(
-    [...data.program, ...data.context].map((r) => r.source_id).concat(data.result.map((r) => r.timing_source_id).filter(Boolean)),
+    data.program.map((r) => r.source_id).concat(data.result.map((r) => r.timing_source_id).filter(Boolean)),
   );
   if (localContributions.rows.some(r => r.source === agencySource.source_id)) ids.add(agencySource.source_id);
-  if (state.tab === 'Results') [...reviewSources, ...review.programs.map(r => r.source_id), ...review.reports.map(r => r.source_id)].forEach(id => ids.add(id));
+  for (const id of [...reviewSources, ...review.programs.map(r => r.source_id), ...review.reports.map(r => r.source_id)]) ids.add(id);
   const profile = snap.profiles[state.code];
-  for (const row of [...profile.organizations, ...profile.agreements]) ids.add(row.source_id);
-  if (profile.goods.length) { ids.add('census_goods'); ids.add('schedule_c'); }
+  for (const row of [...profile.organizations, ...profile.relationships]) ids.add(row.source_id);
+
   const sourceRows = [...catalogue.values()].sort(
     (a, b) =>
       Number(ids.has(b.source_id)) - Number(ids.has(a.source_id)) ||
@@ -1012,18 +1049,16 @@ function sources() {
   showDialog(
     'Sources and coverage',
     `<p>Both databases index 249 ISO countries and territories plus Kosovo. The coverage map shows where a provider appears in the sources. The equity map compares disclosed sponsor stakes only where every listed stake for both providers has a published dollar amount. A record can describe a pledge, a cancellation or an ineligible year.</p>
-    <h3>Comparing financing</h3><p>Disbursements measure reported payments. Commitments measure financing agreements. The profile shows the latest available year in the U.S. disbursement series and the PRC commitment series, with the Greenbook obligation series as a U.S. fallback. Final years may be partial.</p>
+    <h3>Comparing financing</h3><p>Disbursements measure reported payments. Commitments measure financing agreements. Annual charts identify the source, period and measure. Final years may be partial.</p>
     <p>World Bank PPI provides a common definition for named sponsor equity. Coverage includes state-owned sponsors. The bars sum disclosed stakes only. A missing stake stays unknown. Sources and years differ across the other financial series.</p>
-    <h3>Reading results</h3><p>Monitoring indicators, evaluation estimates and reported project outputs have different evidentiary strength. AGOA customs values measure preference use. National logistics lead times provide context. These data do not measure political influence or predict the effect of joining Trade over Aid.</p>
+    <h3>Reading results</h3><p>Monitoring indicators, evaluation estimates and reported project outputs have different evidentiary strength. These data do not measure political influence or predict the effect of joining Trade over Aid.</p>
     <h3>Source files</h3>${sourceRows.map((s) => `<details><summary>${esc(s.title)}</summary><p>${ids.has(s.source_id) ? 'Contains observations for this country.' : 'Release reference.'}</p><p>${safeLink(s.publisher_url, 'Publisher')} · ${safeLink(s.download_url, ['usun_toa','ustr_fta','cofa'].includes(s.source_id) ? 'Reference' : 'Pinned file')}</p><p class="hint">${['usun_toa','ustr_fta','cofa'].includes(s.source_id) ? 'Bundled transcription or crosswalk' : 'Source file'} SHA-256 · ${esc(s.sha256)}</p></details>`).join('')}
-    <details><summary>Country matching exclusions</summary><p>Source labels recorded outside the country registry, by database. Shared national context sources appear in both.</p><div class="tablewrap"><table><thead><tr><th>Database / source</th><th>Label / reason</th><th>Rows</th></tr></thead><tbody>${snap.exclusions.map((r) => `<tr><td>${donors[r.provider]} · ${esc(sourceLabel(r.source_id))}</td><td>${esc(r.label)}<br><small>${esc(r.reason)}</small></td><td>${num(r.n)}</td></tr>`).join('')}</tbody></table></div></details>
+    <details><summary>Country matching exclusions</summary><p>Source labels recorded outside the country registry, by database. </p><div class="tablewrap"><table><thead><tr><th>Database / source</th><th>Label / reason</th><th>Rows</th></tr></thead><tbody>${snap.exclusions.map((r) => `<tr><td>${donors[r.provider]} · ${esc(sourceLabel(r.source_id))}</td><td>${esc(r.label)}<br><small>${esc(r.reason)}</small></td><td>${num(r.n)}</td></tr>`).join('')}</tbody></table></div></details>
     <h3>Geography and software</h3><p>Public-domain Natural Earth 1:50m map units, v5.1.2. Boundaries follow the cartographic source. Small territories have point selectors. The U.S. Minor Outlying Islands selector is placed at Wake Island. Unassigned disputed shapes are neutral.</p><details><summary>Open-source notices</summary>${$('licenses').innerHTML}</details>`,
   );
 }
-buttons.forEach((id) => ($(id).onclick = sources));
+$('sourcesBtn').onclick = sources;
 window.matchMedia('(max-width:650px)').addEventListener('change', () => {
-  if (state.tab === 'U.S. contributors') renderEvidence();
+  if (state.code && $('contributionDetail')?.open) updateContributors();
 });
-choose('HND');
-// Re-measure the label after the embedded faces replace the browser's first-paint fonts.
-document.fonts.ready.then(() => mark(countries.get(state.code)));
+document.fonts.ready.then(() => { if (state.code) mark(countries.get(state.code)); });

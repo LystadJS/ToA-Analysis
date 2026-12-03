@@ -36,7 +36,24 @@ stopifnot(identical(as.numeric(moz),c(161,76,137,114,-62)),(moz[2]-moz[1])-(moz[
 mcc <- fread("data/cache/mcc-project-finance.csv")
 mcc_amount <- sum(numeric_value(mcc[CountryID=="MOZ" & Fund=="Compact" & ProjectID=="WATER SAN",Obligation]),na.rm=TRUE)
 stopifnot(round(mcc_amount*100)==p[project_key=="mcc:MOZ:WATER SAN",amount_cents])
-stopifnot(all(vapply(read_evaluation_tables(cn),nrow,integer(1))==0L))
+china <- read_evaluation_tables(cn)
+eligible <- as.data.table(dbGetQuery(cn,"SELECT p.iso3,p.id,p.status,f.usd
+  FROM toa.program p JOIN toa.finance f ON f.program_id=p.id WHERE p.source_id='gcdf'
+  AND f.measure='adjusted commitment' AND f.eligible_for_summary AND f.usd>0"))
+completed <- fread("data/verified_completions.tsv")
+eligible <- eligible[status=="Completion" | id %in% completed$program_id][order(iso3,-usd,id)]
+expected <- eligible[,head(.SD,5L),by=iso3][,.(iso3,project_key=id,amount_cents=round(usd*100))]
+pc <- china$programs
+sc <- china$searches
+stopifnot(fsetequal(expected,pc[,.(iso3,project_key,amount_cents)]),
+  nrow(sc)==6L*nrow(pc), all(sc[,uniqueN(source_id),by=.(iso3,project_key)]$V1==6L),
+  all(sc$review_as_of==as.Date("2026-12-03")),
+  all(vapply(sc$leads,function(txt) length(jsonlite::fromJSON(txt,simplifyVector=FALSE)),integer(1))==sc$match_count),
+  pc[project_key=="gcdf-36216",status]=="Post-completion host performance review found",
+  nrow(china$reports)==1L,nrow(china$findings)==3L,
+  china$findings[sequence==1,value]==1046.41)
+cat("Verified",nrow(pc),"China-financed facilities across",uniqueN(pc$iso3),"jurisdictions,",
+    nrow(sc),"catalogue searches and the host’s post-completion Isimba review.\n")
 cat("Verified",nrow(p),"ranked records in",uniqueN(p$iso3),"jurisdictions,",nrow(s),"catalogue searches,",
     nrow(r),"published studies and",nrow(f),"findings, with separate donor/host and unresolved classifications.\n")
 dbDisconnect(us)

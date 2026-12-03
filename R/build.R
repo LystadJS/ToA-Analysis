@@ -2,10 +2,13 @@ source("R/common.R")
 source("R/clean.R")
 source("R/relationships.R")
 source("R/evaluation_review.R")
+source("R/project_traces.R")
 
 load_database <- function(provider, database) {
   release <- clean_release(provider)
   if (provider=="USA") release <- build_evaluation_review(build_relationships(release))
+  if (provider=="CHN") release <- build_china_review(release)
+  release <- build_project_traces(release,provider)
   conn <- connect(database)
   on.exit(dbDisconnect(conn))
   sql <- paste(readLines("sql/schema.sql"), collapse="\n")

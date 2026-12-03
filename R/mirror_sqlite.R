@@ -3,7 +3,8 @@ source("R/common.R")
 
 base_tables <- c("source","country","program","finance","result","context","exclusions",
                  "us_goods_trade","us_contribution","us_relationship",
-                 "evaluation_program","evaluation_search","evaluation_report","evaluation_finding")
+                 "evaluation_program","evaluation_search","evaluation_report","evaluation_finding",
+                 "trace_case","trace_claim")
 exact_fields <- list(result=c("baseline","actual","target"), context="days",
                      dated_program_results=c("baseline","actual","target"))
 

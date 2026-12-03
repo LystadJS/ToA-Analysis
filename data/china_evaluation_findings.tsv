@@ -1,0 +1,4 @@
+report_id	sequence	panel	indicator	result	value	unit	interpretation	locator
+UGA-OAG-2025-7	1	Isimba utilization	Net electrical energy output	Observed	1046.41	GWh	Plant output in the audited period.	Section 7, printed p. 25
+UGA-OAG-2025-7	2	Isimba utilization	Declared available energy	Reference	1451.06	GWh	Energy the plant declared available in the same period.	Section 7, printed p. 25
+UGA-OAG-2025-7	3	Isimba utilization	Output as a share of declared availability	Observed	72	percent	Rounded in the audit. This denominator is declared availability.	Section 7, printed p. 25

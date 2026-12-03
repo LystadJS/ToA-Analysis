@@ -24,7 +24,7 @@ const num = (v) => (present(v) ? fmt.format(v) : missing);
 const money = (v) => (present(v) ? precise.format(v) : 'Undisclosed');
 const safeLink = (url, label) =>
   /^https?:\/\//i.test(url ?? '')
-    ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`
+    ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
     : '';
 
 export { esc, fmt, compact, missing, present, num, money, safeLink };

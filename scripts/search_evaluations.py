@@ -96,6 +96,9 @@ def search(portfolio, countries, gao_file, output):
     projects_by_country=defaultdict(list)
     for p in projects:
         terms=words(p['search_name']+' '+p['title'])
+        if p['source_id']=='gcdf':
+            terms={w for w in words(p['search_name']) if not any(c.isdigit() for c in w)}
+            terms-=set('china chinese eximbank credit loan buyer buyers million billion rmb usd provides preferential concessional linked record funding'.split())
         country_words=words(' '.join(country_alias[p['iso3']]))
         terms -= country_words
         ids = {clean(p['locator'].split(' / ')[0])} if p['source_id']=='exim' else set()
@@ -122,7 +125,7 @@ def search(portfolio, countries, gao_file, output):
         body=words(text)
         for code in codes:
             for p,terms,ids,phrases in projects_by_country[code]:
-                if src_year and p['source_id'] in ('exim','dfc','gates') and p['year'].isdigit() and src_year < int(p['year']) and source!='aea_registry':
+                if src_year and p['source_id'] in ('exim','dfc','gates','gcdf') and p['year'].isdigit() and src_year < int(p['year']) and source!='aea_registry':
                     continue
                 a=terms & primary
                 b=terms & body

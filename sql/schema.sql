@@ -33,6 +33,23 @@ CREATE TABLE IF NOT EXISTS exclusions (
 );
 CREATE INDEX IF NOT EXISTS program_country ON program(iso3,source_id,year);
 CREATE INDEX IF NOT EXISTS result_program ON result(program_id);
+CREATE TABLE IF NOT EXISTS trace_case (
+  iso3 text NOT NULL REFERENCES country(iso3), case_id text NOT NULL,
+  title text NOT NULL, channel text NOT NULL, actor text NOT NULL, recipient text NOT NULL,
+  program_id text REFERENCES program(id), featured integer NOT NULL CHECK(featured IN (0,1)),
+  PRIMARY KEY (iso3,case_id)
+);
+CREATE TABLE IF NOT EXISTS trace_claim (
+  iso3 text NOT NULL, case_id text NOT NULL, claim_id text NOT NULL,
+  kind text NOT NULL CHECK(kind IN ('Receipt','In-kind receipt','Financing','Result','Review')),
+  measure text NOT NULL, amount_cents bigint, currency text, period text NOT NULL,
+  statement text NOT NULL, scope text NOT NULL, source_title text NOT NULL,
+  locator text NOT NULL, url text NOT NULL CHECK(url LIKE 'https://%'),
+  PRIMARY KEY (iso3,case_id,claim_id),
+  FOREIGN KEY (iso3,case_id) REFERENCES trace_case(iso3,case_id),
+  CHECK ((amount_cents IS NULL) = (currency IS NULL)),
+  CHECK (kind <> 'Receipt' OR amount_cents IS NOT NULL)
+);
 CREATE OR REPLACE VIEW finance_by_country_year AS
 SELECT p.iso3,p.source_id,f.flow_year AS year,f.period_ref AS period,p.channel,f.measure,f.instrument,
        count(*) AS records,count(f.usd) AS amounts_known,sum(f.usd) AS reported_usd

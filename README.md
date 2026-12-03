@@ -6,33 +6,43 @@ Start with [the evidence brief](docs/Evidence.md) for cited examples from Hondur
 
 ## Interactive country atlas
 
-Open `Trade-over-Aid-Atlas.html` in a modern browser. Select a country on the map or search by name or ISO code. The coverage layer shows where each provider appears in the sources. The sponsor-equity layer compares disclosed U.S. and Chinese stakes in the same World Bank infrastructure series for 1999–2023. The map ranks providers when every listed stake for both providers has a disclosed amount. The country overview gives the number of stakes with a reported amount.
+Open **Explore a documented case** on the world map to start with Mozambique, Kenya, the Philippines, Uganda, Peru or Sri Lanka. In each country, **Project receipts and results** shows the payee, amount or goods, reporting period, observed change and the exact source passage. The case picker also includes sponsor stakes with undisclosed values. The country download and brief preserve the same evidence and the full search record for China-financed projects. [Case definitions and coverage](docs/Evaluation-review.md#country-receipts-and-results)
 
-The funding history keeps U.S. payments, U.S. obligations and the two Chinese commitment series separate. Choose **Annual values** for exact amounts and years. The **Funding**, **Results** and **Programs** tabs link each entry to its source and record locator. **Download country data** exports the selected country's records, outcomes, national trade context and source references as JSON. The HTML embeds the full snapshot, geography, scripts and fonts. Following a publisher link requires a connection.
+Open `Trade-over-Aid-Atlas.html` in a browser. Select a country on the full-screen map, or press **/** and search by name or ISO code. The map shows cumulative U.S. foreign assistance disbursements since FY2001. The selected country’s annual payments and cumulative balance appear beside the map. Choose a fiscal year to see the amounts through that year. FY2026 is partial in the September 2, 2026 extract.
 
-Open **U.S. contributors** for a ranked dollar and share breakdown and a selected contributor’s annual history. Choose one country or all 250 atlas recipients, a fiscal or calendar year, and a measure. The federal payment view uses funding-agency and account records from ForeignAssistance.gov. Its comparison shows the atlas sector-file total for the same selection. Each archive has its own release vintage. The historical economic obligation, infrastructure sponsor equity and reviewed foundation grant views each use their own disclosed subtotal. Unknown sponsor equity, signed adjustments and missing years are visible. Country JSON downloads include these chart values in integer cents and the supplementary agency source. The full build of the atlas fetches this [checksum-pinned funding file](data/atlas_sources.tsv).
+Under **Programs**, select a named activity or search by name, agency or activity ID. Select **With results** to see programs with linked study findings or monitoring indicators. Each program’s annual bars and cumulative line use the same dollar and time scales as the country chart. Choose **Magnify program chart** to inspect a smaller payment series. **Impact** presents linked findings, their scope and citations. A missing amount appears as unreported. Country totals retain signed adjustments and payments with undisclosed program names.
 
-The **Results** tab ranks up to five identifiable U.S.-linked programs or financing deals per country and shows the published post-completion evidence. Each program lists the financing basis, search status and sources. Evaluation charts preserve the original units, the comparison group and inconclusive findings. Country downloads include the full search trail. [Evaluation coverage and ranking rules](docs/Evaluation-review.md)
+**Annual figures and sources** contains exact year-by-year amounts. **Research archive** opens the earlier agency tree, financing instruments, evaluation search trail and country talking points. **Download country data** includes both the refreshed spending series and the archived evidence. The HTML embeds the data, fonts, charts and map for offline use. Publisher links open online.
 
-The EXIM measure includes a paginated list of named, approved, noncancelled authorizations, with original deal and authorization IDs. The Results rankings consolidate repeat authorizations under each deal before ranking. Contributor shares use the disclosed total for the selected measure, recipient scope and year from the same series.
-
-To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and run:
+To rebuild the HTML after populating the databases below, install Node.js 18 or newer with npm and Python 3.11 or newer and run:
 
 ```bash
 scripts/build-atlas.sh
 ```
 
-The output is `artifacts/Trade-over-Aid-Atlas.html`. The initial build downloads locked JavaScript packages and a checksum-verified Natural Earth release. Subsequent readers only need the HTML. The map and country profiles describe documented financial engagement. The underlying sources provide program-specific evidence about outcomes and do not establish diplomatic influence.
+The output is `artifacts/Trade-over-Aid-Atlas.html`. The initial build downloads locked JavaScript packages and a checksum-verified Natural Earth release. The build regenerates the research tables from pinned inputs. To include the supplemental MCC IATI tables, first place the checksum-pinned XML files under `data/cache/mcc-iati/` as described in the [research guide](research/README.md). Subsequent readers only need the HTML. The map and country profiles describe documented financial engagement. The underlying sources provide program-specific evidence about outcomes and do not establish diplomatic influence.
+
+## Federal spending reconciliation
+
+The refreshed series uses the [federal foreign assistance downloads](https://foreignassistance.gov/data). The build compares the complete disbursement ledger with the separately published country summary. Programs are grouped by activity ID within each recipient. For audited MCC projects the build groups activities by recipient, managing agency and exact project-number prefix. It attaches evidence through the existing project key. Commitments, exposure, export credit and private grants remain available in the research archive on their original accounting bases.
+
+The separate Excel report compares the earlier atlas sector and agency files with the refreshed country and activity files and supplies federal budget totals from OMB and Treasury. Run these commands from the repository root after building the atlas. The workbook is written to `artifacts/US-spending-reconciliation.xlsx`. [Coverage findings and source reports](docs/US-spending-reconciliation.md)
+
+```bash
+scripts/fetch.sh data/audit_sources.tsv
+scripts/fetch.sh data/spending_report_sources.tsv
+python scripts/reconcile_us_spending.py
+```
 
 ## U.S. country relationships and annual contributions
 
-Each country opens with the same four sections covering bilateral goods trade, formal relationships, U.S. organizations and evidence of host-country benefit. The Census figures give U.S. imports from the partner and exports to the partner in current dollars for complete calendar years. The latest matched year appears in the text. The accompanying series covers 232 jurisdictions across 1987–2025. Services and geographically unassigned trade lie outside its scope.
+Each downloadable Markdown country brief has sections covering bilateral goods trade, formal relationships, U.S. organizations and evidence of host-country benefit. The Census figures give U.S. imports from the partner and exports to the partner in current dollars for complete calendar years. The latest matched year appears in the text. The accompanying series covers 232 jurisdictions across 1987–2025. Services and geographically unassigned trade lie outside its scope.
 
 **U.S. contributors** plots each organization's annual dollar amount alongside a dashed line for the full disclosed total in the chosen measure. Choose leading contributors, all organizations, or one organization. The period selector applies to the ranking below the timeline. Federal disbursements, historical obligations, DFC commitments or exposure, EXIM authorizations, sponsor equity and private grants each have their own total. The numeric table gives counts for partial disclosure. Negative adjustments and missing years stay visible. The leading-three option ranks organizations by the sum of their absolute annual amounts across the displayed history. The EXIM archive ends in FY2025 Q3, and the DFC source is an active-project snapshot.
 
 The relationship inventory includes the 20 partners in comprehensive U.S. FTAs through 2025, AGOA eligibility and preference use in the source years, 47 U.S. bilateral investment treaty records with historical UNCTAD statuses, and the three Compacts of Free Association. It also records the 47 names supplied from the USUN Trade over Aid roster on 19 November 2026. The official site returned HTTP 403 during the build. The checked-in transcription preserves its names, including Naoero (Nauru). The roster supplies neither joining dates nor payments. Country overviews give priority to comparison-group studies, program reports and dated monitoring. Where only undated MCC monitoring values are available, the overview states that their timing and attribution are unknown. In the original results ledger, 23 jurisdictions have a numeric U.S.-linked outcome or output under these criteria, including 15 with undated monitoring only. The treaty inventory is selective. Other frameworks, sectoral deals and tariff changes require additional sources. [USUN roster](https://usun.usmission.gov/trade-over-aid/) · [Transcription](data/usun_roster.tsv) · [FTA crosswalk](data/us_fta_partners.tsv)
 
-The U.S. PostgreSQL and SQLite releases contain `us_goods_trade`, `us_relationship` and `us_contribution`. The last table stores exact current-dollar cents and both disclosed and total record counts. Use the source and year together when summing contributors. The China schema has empty counterparts for these U.S.-specific tables. The country downloads include the annual goods and contribution series, documented relationships and source citations.
+The U.S. PostgreSQL and SQLite releases contain `us_goods_trade`, `us_relationship` and `us_contribution`. The last table stores exact current-dollar cents and both disclosed and total record counts. Use the source and year together when summing contributors. The China schema has empty counterparts for these U.S.-specific tables. The country brief folders include the annual goods and contribution series, documented relationships and source citations.
 
 ## Visualization style
 
@@ -136,6 +146,8 @@ With the project dependencies installed, build the databases, standalone atlas, 
 scripts/build.sh
 scripts/build-atlas.sh
 scripts/audit-coverage.sh
+scripts/fetch.sh data/spending_report_sources.tsv
+python scripts/reconcile_us_spending.py
 source scripts/start-postgres.sh
 Rscript R/evaluation_exports.R
 Rscript R/country.R ALL
@@ -149,3 +161,5 @@ python tests/print_figures.py
 ```
 
 After recording the results of those checks in a plain-text verification file, run `python scripts/package_release.py --verification /path/to/Verification.txt` from a clean feature checkout. The ZIP includes both offline HTML files, both PostgreSQL backups and SQLite mirrors, every brief, the audit and evaluation search CSVs, source at that commit, and a release checksum manifest.
+
+To publish a verified build after its merge, tag its tested commit with the prefix `country-evidence-`. GitHub retrieves the successful pull-request artifact for that exact commit, checks all member hashes and the source identifier, and attaches the ZIP and standalone atlas to the new release.
