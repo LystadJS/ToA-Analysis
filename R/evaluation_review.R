@@ -85,17 +85,13 @@ evaluation_priority <- function(us) {
 }
 
 evaluation_tables <- c("evaluation_program","evaluation_search","evaluation_report","evaluation_finding")
-build_evaluation_review <- function(us) {
-  us$source <- unique(rbind(us$source,registry[source_id=="pacific"],fread("data/evaluation_sources.tsv")),by="source_id")
-  p <- evaluation_priority(us)
-  aliases <- fread("data/evaluation_aliases.tsv")
-  p[aliases,on="project_key",search_name:=paste(search_name,i.aliases,sep=" | ")]
+search_evaluation_catalogues <- function(p,countries,as_of) {
   scratch <- tempfile("evaluation-")
   dir.create(scratch)
   on.exit(unlink(scratch,recursive=TRUE))
   files <- file.path(scratch,c("priorities.tsv","countries.tsv","gao.tsv","search.tsv"))
   fwrite(p,files[1],sep="\t")
-  fwrite(us$country,files[2],sep="\t")
+  fwrite(countries,files[2],sep="\t")
   gao <- as.data.table(readRDS("data/cache/gao-reports.rds"))
   fwrite(gao[,.(report_id,title,summary,published,url)],files[3],sep="\t")
   result <- system2("python3",c("scripts/search_evaluations.py",shQuote(files)))
@@ -103,7 +99,16 @@ build_evaluation_review <- function(us) {
   searches <- as.data.table(read.delim(files[4],colClasses=c("character","character","character","integer","character"),
                                         na.strings=character(),check.names=FALSE))
   stopifnot(all(vapply(unique(searches$leads),jsonlite::validate,logical(1))))
-  searches[,review_as_of:=as.Date("2026-11-19")]
+  searches[,review_as_of:=as.Date(as_of)]
+  searches
+}
+
+build_evaluation_review <- function(us) {
+  us$source <- unique(rbind(us$source,registry[source_id=="pacific"],fread("data/evaluation_sources.tsv")),by="source_id")
+  p <- evaluation_priority(us)
+  aliases <- fread("data/evaluation_aliases.tsv")
+  p[aliases,on="project_key",search_name:=paste(search_name,i.aliases,sep=" | ")]
+  searches <- search_evaluation_catalogues(p,us$country,"2026-11-19")
   reports <- fread("data/evaluation_reports.tsv",na.strings="")
   findings <- fread("data/evaluation_findings.tsv",na.strings="")
   reviews <- fread("data/evaluation_screening.tsv",na.strings="")
@@ -123,4 +128,41 @@ build_evaluation_review <- function(us) {
   us$evaluation_report <- reports
   us$evaluation_finding <- findings
   us
+}
+
+build_china_review <- function(cn) {
+  # Rank comparable, completed facilities in one source vintage. Never add a
+  # commitment to its disbursements or count a second source as a new project.
+  completed <- fread("data/verified_completions.tsv")
+  stopifnot(all(completed$program_id %in% cn$program$id),all(startsWith(completed$url,"https://")))
+  projects <- cn$program[source_id=="gcdf" & (status=="Completion" | id %in% completed$program_id) & !is.na(name)]
+  money <- cn$finance[measure=="adjusted commitment" & eligible_for_summary & usd>0]
+  p <- merge(projects,money,by.x="id",by.y="program_id")
+  setorder(p,iso3,-usd,id)
+  p <- p[,head(.SD,5L),by=iso3]
+  p <- p[,.(iso3,project_key=id,title=name,organization=actor,
+    source_id,locator,year,amount_cents=round(usd*100),measure="Adjusted nominal commitment (GCDF 3.0)",
+    search_name=name,citation)][,rank:=seq_len(.N),by=iso3]
+  # Chinese financing descriptions often start with the lender and loan amount.
+  # Use the intervention name for matching, keeping the full source title on display.
+  p[,search_name:=sub("^.*? (?:for (?:the )?|to (?:finance|fund|support) (?:the )?)","",title,perl=TRUE)]
+  searches <- search_evaluation_catalogues(p,cn$country,"2026-12-03")
+  hits <- searches[,.(candidates=sum(match_count)),by=.(iso3,project_key)]
+  p[hits,on=.(iso3,project_key),status:=fifelse(i.candidates>0,
+    "Catalogue candidate located; full-text eligibility unverified",
+    "No candidate located in the six archived catalogues")]
+  p[,screening_note:="A qualifying study requires an identified intervention, donor or host evaluation role and findings after completion. Catalogue matches are leads. Reviewed primary records appear in the country evidence."]
+  p[,screening_url:=NA_character_]
+  p[completed,on=.(project_key=program_id),`:=`(screening_note=i.basis,screening_url=i.url)]
+  reports <- fread("data/china_evaluation_reports.tsv",colClasses=c(report_id="character"),encoding="UTF-8")
+  findings <- fread("data/china_evaluation_findings.tsv",colClasses=c(report_id="character"),encoding="UTF-8")
+  stopifnot(all(reports$project_key %in% p$project_key), all(findings$report_id %in% reports$report_id))
+  p[reports,on=.(iso3,project_key),status:="Post-completion host performance review found"]
+  cn$source <- unique(rbind(cn$source,fread("data/evaluation_sources.tsv")),by="source_id")
+  cn$source <- rbind(cn$source,fread("data/host_review_sources.tsv"))
+  cn$evaluation_program <- p
+  cn$evaluation_search <- searches
+  cn$evaluation_report <- reports
+  cn$evaluation_finding <- findings
+  cn
 }

@@ -1,5 +1,17 @@
 # Post-completion evaluation review
 
+## Country receipts and results
+
+The new country register joins evidence by provider, country and intervention. Each claim records the payee or implementing organization, accounting measure, date or period, amount and currency where reported, scope, source title, page or row, and URL. Receipts include borrower drawings, local grantee payments, and payments for public assets. In-kind deliveries retain their descriptions and have no invented cash value. Payments to overseas implementers, estimated sponsor investment and amounts committed appear as financing. An unchanged or unmeasured outcome is distinguished from a report of an increase or decrease.
+
+The Ghana and Mozambique closeout totals cover larger projects than the evaluated components. Kenya’s OPIC tranches are included in its cumulative facility draws. Philippine annual loan-use figures are part of the cumulative balances. Adding these observations would count some money twice. National U.S. figures follow the federal disbursement ledger, which can pay organizations outside the recipient country. Every country brief includes its fiscal-year activity export and the unidentified balance needed to reproduce the country series.
+
+The sponsor register preserves all World Bank PPI stakes, their source rows and the missing-amount denominator. Six sole-owner amounts are explicitly inferred. Corporate filings supply additional evidence for individual transactions such as the cash settled for Chancay in 2019. A later PPI project-close observation can refer to a different transaction. Foundation tax filings name the legal grantee and the country of intended work. A documented grant purpose alone cannot establish delivery or beneficiary change.
+
+The China review searches the same six archived catalogues used for the U.S. ranking. It selects up to five individually priced facilities per country from summary-eligible GCDF records in descending nominal adjusted commitment order. Completion comes from the GCDF status or a documented host confirmation in `data/verified_completions.tsv`. These catalogues have uneven geographic, institutional and language coverage. A search with no candidates establishes only what was located in those snapshots. Additional host records are linked directly where reviewed. Uganda’s Auditor General assessed Isimba after commissioning and reported generation against declared availability. The case record identifies the scope of that performance review.
+
+Both databases contain `trace_case` and `trace_claim`. The portable release includes all joined claims in `evaluation-review/project-evidence.csv`, China review exports alongside the U.S. files, and country-specific extracts in each brief. The atlas and the CSVs retain exact source locators for use offline. Opening a publisher link requires an internet connection.
+
 The archived catalogue review under **Named projects and evaluations** connects each ranked U.S.-linked program or financing deal to the findings that can be traced to it. The 19 November 2026 release covers 817 financing records in 184 jurisdictions. Of the 250 jurisdictions in the atlas, 142 have five eligible records, 42 have one to four, and 66 have none. The review uses the program or deal as its unit. Several outcomes from one evaluation still count as one study.
 
 ## Financing priorities

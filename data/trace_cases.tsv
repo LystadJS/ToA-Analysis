@@ -1,0 +1,21 @@
+provider	iso3	case_id	title	channel	actor	recipient	program_id	featured
+USA	MOZ	mcc:MOZ:WATER SAN	Rural water points under the Mozambique water and sanitation project	Public development finance	Millennium Challenge Corporation	Rural water-point construction contractors and participating communities	moz-rural	1
+USA	GHA	mcc:GHA:AGRI	Agriculture Project and farmer-organization training	Public development finance	Millennium Challenge Corporation	Ghana’s agriculture project and farmers enrolled in training		1
+USA	HND	ftf-hnd	Joint agricultural inspections at Puerto Cortés	Public trade facilitation	USAID and Honduran border agencies	Agricultural traders using Puerto Cortés	ftf-hnd	1
+USA	PER	exim:PER:AP080938XX	PERU LNG export terminal	Export credit	Export-Import Bank of the United States	PERU LNG S.R.L.		1
+USA	KEN	dfc:9000005508	Olkaria III geothermal complex	Public and private infrastructure	OPIC and Ormat Technologies	OrPower 4, Inc., project company in Kenya	dfc-341	1
+USA	KEN	givedirectly-siaya	GiveDirectly cash transfers in Siaya County	Private philanthropy	GiveDirectly	Eligible households in the study villages		1
+USA	KEN	hilton-mombasa	Greater Mombasa youth employment initiative	Private philanthropy	Conrad N. Hilton Foundation	The Global Development Incubator Inc., Nairobi address in filing		1
+USA	NGA	hilton-livelihoods	Livelihoods in Ekiti and Lagos	Private philanthropy	Conrad N. Hilton Foundation	Catholic Caritas Foundation of Nigeria, Abuja		1
+USA	ETH	hilton-splash	School water services in Bahir Dar	Private philanthropy	Conrad N. Hilton Foundation	Splash International, Seattle, for work in Ethiopia		1
+USA	GHA	hilton-irc	Support for Ghana’s rural water utility reform	Private philanthropy	Conrad N. Hilton Foundation	IRC International Water and Sanitation Centre, The Hague, for work in Ghana		1
+CHN	KEN	kenya-fy23-2019006_1	Konza National Data Centre and Smart City facilities	Official development finance	Export-Import Bank of China	Government of Kenya, with Konza Technopolis Development Authority as implementer	kenya-fy23-2019006_1	1
+CHN	KEN	kenya-fy23-2017011_1	Karimenu II dam and water supply	Official development finance	Export-Import Bank of China	Government of Kenya, with Athi Water Works Development Agency as implementer	kenya-fy23-2017011_1	1
+CHN	PHL	gcdf-63932	Chico River Pump Irrigation Project	Official development finance	Export-Import Bank of China	Philippine government, National Irrigation Administration	gcdf-63932	1
+CHN	PHL	gcdf-63942	Kaliwa Dam water supply project	Official development finance	Export-Import Bank of China	Philippine government, Metropolitan Waterworks and Sewerage System	gcdf-63942	0
+CHN	PHL	gcdf-63627	Philippine National Railways South Long Haul consultancy	Official development finance	Export-Import Bank of China	Philippine government, Department of Transportation	gcdf-63627	0
+CHN	LKA	hambantota-concession	Hambantota port concession and vehicle transshipment	Commercial port concession	China Merchants Port Holdings	Sri Lanka Ports Authority		1
+CHN	UGA	gcdf-36216	Isimba hydropower station and Bujagali interconnection	Official development finance	Export-Import Bank of China	Government of Uganda and its public power utilities	gcdf-36216	1
+CHN	KEN	jack-ma-kemsa	Jack Ma Foundation medical supplies	Private philanthropy	Jack Ma Foundation	Kenya Medical Supplies Authority (KEMSA)		1
+USA	PHL	ppi-2156-80	Masinloc power plant acquisition and rehabilitation	Private-led infrastructure acquisition	AES Corporation and minority investor IFC	Power Sector Assets and Liabilities Management Corporation, public asset seller	ppi-2156-80	1
+CHN	PER	ppi-5727-193	Chancay multipurpose port	State-owned commercial sponsor	COSCO SHIPPING Ports	Terminales Portuarios Chancay S.A., Peruvian project company	ppi-5727-193	1

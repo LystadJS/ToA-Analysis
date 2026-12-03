@@ -31,7 +31,12 @@
             <div class="zoom"><button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="resetMap" aria-label="Reset map zoom"><span data-icon="reset"></span></button></div>
           </div>
           <div class="legend" id="legend" aria-label="Map legend"></div>
-          <p class="map-prompt">Select a country</p>
+          <label class="case-shortcut"><span class="sr-only">Open a documented country case</span>
+            <select id="caseShortcut"><option value="">Explore a documented case</option>
+              <option value="MOZ">Mozambique · rural water</option><option value="KEN">Kenya · geothermal power</option>
+              <option value="PHL">Philippines · irrigation</option><option value="UGA">Uganda · hydropower</option>
+              <option value="PER">Peru · LNG exports</option><option value="LKA">Sri Lanka · port concession</option></select>
+          </label>
         </div>
       </section>
       <section id="countryCard" class="profile" aria-labelledby="countryName" hidden>
@@ -42,6 +47,7 @@
       </section>
     </div>
     <div id="countryPage" hidden>
+      <section id="projectTrace" aria-labelledby="traceTitle"></section>
       <div id="diplomat"></div>
       <details id="researchArchive" class="disclosure"><summary>Research archive</summary><div id="evidence"></div></details>
       <footer><button id="sourcesBtn">Sources and coverage ↗</button></footer>

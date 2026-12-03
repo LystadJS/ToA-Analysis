@@ -6,6 +6,8 @@ Start with [the evidence brief](docs/Evidence.md) for cited examples from Hondur
 
 ## Interactive country atlas
 
+Open **Explore a documented case** on the world map to start with Mozambique, Kenya, the Philippines, Uganda, Peru or Sri Lanka. In each country, **Project receipts and results** shows the payee, amount or goods, reporting period, observed change and the exact source passage. The case picker also includes sponsor stakes with undisclosed values. The country download and brief preserve the same evidence and the full search record for China-financed projects. [Case definitions and coverage](docs/Evaluation-review.md#country-receipts-and-results)
+
 Open `Trade-over-Aid-Atlas.html` in a browser. Select a country on the full-screen map, or press **/** and search by name or ISO code. The map shows cumulative U.S. foreign assistance disbursements since FY2001. The selected country’s annual payments and cumulative balance appear beside the map. Choose a fiscal year to see the amounts through that year. FY2026 is partial in the September 2, 2026 extract.
 
 Under **Programs**, select a named activity or search by name, agency or activity ID. Select **With results** to see programs with linked study findings or monitoring indicators. Each program’s annual bars and cumulative line use the same dollar and time scales as the country chart. Choose **Magnify program chart** to inspect a smaller payment series. **Impact** presents linked findings, their scope and citations. A missing amount appears as unreported. Country totals retain signed adjustments and payments with undisclosed program names.
@@ -144,6 +146,8 @@ With the project dependencies installed, build the databases, standalone atlas, 
 scripts/build.sh
 scripts/build-atlas.sh
 scripts/audit-coverage.sh
+scripts/fetch.sh data/spending_report_sources.tsv
+python scripts/reconcile_us_spending.py
 source scripts/start-postgres.sh
 Rscript R/evaluation_exports.R
 Rscript R/country.R ALL

@@ -19,6 +19,8 @@ BRIEF_FILES = {
     "coverage.csv", "evaluation_findings.csv", "evaluation_programs.csv",
     "finance.csv", "programs.csv", "results.csv", "trade_context.csv",
     "us_contributions.csv", "us_relationships.csv",
+    "project_evidence.csv", "us_activity_disbursements.csv", "china_evaluation_programs.csv", "china_evaluation_searches.csv",
+    "china_evaluation_reports.csv", "china_evaluation_findings.csv",
 }
 AUDIT_FILES = (
     "Country-year-coverage.pdf", "US-spending-coverage.png",
@@ -28,7 +30,9 @@ AUDIT_FILES = (
     "us-greenbook-reconciliation.csv", "us-national-reconciliation.csv",
     "us-outside-registry.csv",
 )
-REVIEW_FILES = ("programs.csv", "searches.csv", "reports.csv", "findings.csv")
+REVIEW_FILES = ("programs.csv", "searches.csv", "reports.csv", "findings.csv",
+                "china-programs.csv", "china-searches.csv", "china-reports.csv", "china-findings.csv",
+                "project-evidence.csv")
 
 
 def digest(path):
@@ -80,7 +84,7 @@ def package(artifacts, output, verification):
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         stage = Path(tmp)
-        files = {name: artifacts / name for name in DATABASES + ("Trade-over-Aid-Atlas.html",)}
+        files = {name: artifacts / name for name in DATABASES + ("Trade-over-Aid-Atlas.html","US-spending-reconciliation.xlsx")}
         files["Trade-over-Aid-coverage.html"] = artifacts / "coverage/Trade-over-Aid-coverage.html"
         for name in AUDIT_FILES:
             files[f"audit/{name}"] = artifacts / "coverage" / name

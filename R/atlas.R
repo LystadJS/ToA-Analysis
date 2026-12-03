@@ -4,6 +4,7 @@ source("R/briefing_charts.R")
 source("R/atlas_contributors.R")
 source("R/country_profile.R")
 source("R/evaluation_exports.R")
+source("R/project_traces.R")
 dir.create("artifacts/atlas-build", recursive=TRUE, showWarnings=FALSE)
 writeLines(web_fonts_css(),"artifacts/atlas-build/fonts.css",useBytes=TRUE)
 read_release <- function(database) {
@@ -43,6 +44,9 @@ us_results[us$source,on="source_id",archive:=i.download_url]
 profiles <- list()
 bundles <- list()
 review_bundles <- list()
+trace_bundles <- list()
+traces <- read_project_traces()
+china_review <- read_china_review()
 countries <- copy(us$country)
 for (code in countries$iso3) {
   profiles[[code]] <- c(list(
@@ -51,6 +55,8 @@ for (code in countries$iso3) {
   ),profile_evidence(us_results[iso3==code]))
   review <- lapply(evaluations,function(x) x[iso3==code])
   review_bundles[[code]] <- jsonlite::base64_enc(memCompress(charToRaw(enc2utf8(as.character(json(review)))),type="gzip"))
+  evidence <- list(claims=traces[iso3==code],china_review=lapply(china_review,function(x) x[iso3==code]))
+  trace_bundles[[code]] <- jsonlite::base64_enc(memCompress(charToRaw(enc2utf8(as.character(json(evidence)))),type="gzip"))
   tables <- list()
   for (tab in c("program","finance","result")) {
     tables[[tab]] <- rbindlist(list(USA=us[[tab]][iso3==code], CHN=cn[[tab]][iso3==code]),idcol="provider")
@@ -71,6 +77,6 @@ countries[cn_sponsors, `:=`(cn_equity=i.disclosed,cn_equity_complete=i.complete)
 stopifnot(sum(countries$us)==nrow(us$program),sum(countries$cn)==nrow(cn$program))
 exclusions <- rbindlist(list(USA=us$exclusions, CHN=cn$exclusions), idcol="provider")[!source_id %in% context_sources]
 charts <- briefing_charts(countries$iso3,us$program,us$finance)
-writeLines(json(list(briefing_charts=charts,countries=countries,sources=sources,exclusions=exclusions,profiles=profiles,bundles=bundles,evaluations=review_bundles,reviewed_countries=as.list(sort(unique(evaluations$reports[eligibility=="Donor or host evaluation",iso3]))),contributors=atlas_contributors(us))),
+writeLines(json(list(briefing_charts=charts,countries=countries,sources=sources,exclusions=exclusions,profiles=profiles,bundles=bundles,evaluations=review_bundles,project_traces=trace_bundles,reviewed_countries=as.list(sort(unique(evaluations$reports[eligibility=="Donor or host evaluation",iso3]))),contributors=atlas_contributors(us))),
            "artifacts/atlas-build/snapshot.json", useBytes=TRUE)
 cat(nrow(countries),"countries;",sum(countries$us),"U.S. and",sum(countries$cn),"PRC program records\n")

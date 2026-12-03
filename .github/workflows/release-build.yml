@@ -38,6 +38,8 @@ jobs:
           bash -eo pipefail <<'BUILD' 2>&1 | tee artifacts/Verification.txt
             scripts/build.sh
             scripts/build-atlas.sh
+            scripts/fetch.sh data/spending_report_sources.tsv
+            python scripts/reconcile_us_spending.py
             scripts/audit-coverage.sh
             source scripts/start-postgres.sh
             Rscript R/evaluation_exports.R

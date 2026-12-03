@@ -1,4 +1,5 @@
 import { mountDiplomat } from './diplomat.js';
+import { mountProjectTrace } from './project-traces.js';
 import { mountProgramResearch } from './program-research.js';
 import { projectFindings, talkingPoints } from './talking-points.js';
 import { evaluationReview, projectStudies, reviewSources } from './evaluations.js';
@@ -92,7 +93,7 @@ function color(c) {
 }
 
 let localContributions, overallContributions;
-let federal, data, review, programs, byFinance, byResult, series, findings, focused;
+let federal, data, review, trace, programs, byFinance, byResult, series, findings, focused;
 function decodeBundle(blob) {
   const bytes = Uint8Array.from(atob(blob), (c) =>
     c.charCodeAt(0),
@@ -432,6 +433,8 @@ function choose(code, fromSearch = false) {
     state.code = code;
     data = decodeBundle(snap.bundles[code]);
     review = decodeBundle(snap.evaluations[code]);
+    trace = decodeBundle(snap.project_traces[code]);
+    mountProjectTrace($('projectTrace'),trace,catalogue);
     findings = projectFindings(snap.programResearch,code);
     localContributions = decodeBundle(snap.contributors.scopes[code]);
     Object.assign(contributorPrefs, {scope:'country',source:'funding_agency',year:null,actor:null,timeline:'leaders',expanded:false,eximPage:0});
@@ -479,6 +482,14 @@ $('world').onclick = () => {
   closeSearch();
   $('announce').textContent = 'World map. Select a country.';
 };
+const shortcut = $('caseShortcut');
+shortcut.onchange = () => {
+  const code = shortcut.value;
+  if (!code) return;
+  choose(code,true);
+  shortcut.value = '';
+  $('traceTitle').focus();
+};
 function download(name, contents, type) {
   const url = URL.createObjectURL(new Blob([contents], { type })),
     a = document.createElement('a');
@@ -495,6 +506,7 @@ $('download').onclick = () => {
     ...snap.profiles[state.code].organizations.map(r => r.source_id),
     ...localContributions.rows.map(r => r.source),
     ...reviewSources, ...review.programs.map(r => r.source_id), ...review.reports.map(r => r.source_id),
+    ...trace.china_review.programs.map(r => r.source_id), ...trace.china_review.reports.map(r => r.source_id),
 
     ...data.result.map((r) => r.timing_source_id).filter(Boolean),
   ]);
@@ -511,6 +523,8 @@ $('download').onclick = () => {
         disbursements_publisher: 'https://foreignassistance.gov/data',
         disbursements_file_date: snap.federalSpending.published,
         post_completion_review: review,
+        project_evidence: trace.claims,
+        china_post_completion_review: trace.china_review,
         project_evaluation_findings: findings.studies,
         reported_project_findings: findings.reported,
         talking_points: countryTalkingPoints(),

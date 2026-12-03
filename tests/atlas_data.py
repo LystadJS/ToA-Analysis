@@ -159,24 +159,27 @@ def verify_relationship_profiles(snap, countries):
     print("All 250 country profiles reconcile with the retained relationship records; every displayed U.S. result resolves to its country record.")
 
 
-def verify_evaluation_bundles(snap, countries):
+def verify_evaluation_bundles(snap, countries, database="toa_us"):
     tables = {"programs": "evaluation_program", "reports":"evaluation_report", "searches":"evaluation_search",
               "findings":"evaluation_finding"}
-    assert set(snap["evaluations"]) == set(countries)
+    bundles=snap["evaluations"] if database=="toa_us" else snap["project_traces"]
+    assert set(bundles) == set(countries)
     rows = {key: defaultdict(list) for key in tables}
     for key, table in tables.items():
         sql = f"SELECT * FROM toa.{table}"
         if key == "findings":
             sql = "SELECT r.iso3,r.project_key,f.* FROM toa.evaluation_finding f JOIN toa.evaluation_report r USING(report_id)"
-        for r in query("toa_us",sql):
+        for r in query(database,sql):
             rows[key][r["iso3"]].append(r)
     def sorted_rows(records):
         return sorted(records,key=lambda r: (r.get("project_key",""),r.get("source_id",""),r.get("report_id",""),r.get("sequence",0)))
-    for code, blob in snap["evaluations"].items():
+    for code, blob in bundles.items():
         dossier = parse(zlib.decompress(base64.b64decode(blob), wbits=47))
+        if database=="toa_china":
+            dossier=dossier["china_review"]
         for key in tables:
             assert sorted_rows(dossier[key]) == sorted_rows(rows[key][code]), (code,key)
-    print("All 250 evaluation reviews reconcile with the financing priorities, searches, reports and findings in PostgreSQL.")
+    print(database,"reconciled all 250 country reviews with the ranked facilities, searches, reports and findings.")
 
 
 def verify_federal_disbursements(snap, countries):
@@ -204,6 +207,7 @@ def main(path):
     countries = {c["iso3"]: c for c in snap["countries"]}
     verify_federal_disbursements(snap, countries)
     verify_evaluation_bundles(snap, countries)
+    verify_evaluation_bundles(snap, countries,"toa_china")
     verify_contributors(snap, countries)
     verify_relationship_profiles(snap, countries)
     sources = {s["source_id"]: s for s in snap["sources"]}

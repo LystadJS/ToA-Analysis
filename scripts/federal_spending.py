@@ -73,6 +73,8 @@ def packed(obj):
 
 def build(snapshot, research, output):
     paths = verified_files()
+    ledger_url = next(row["download_url"] for row in read("data/spending_sources.tsv","\t")
+                      if row["source_id"]=="official_activity")
     registry = {c["iso3"] for c in json.loads(snapshot.read_text())["countries"]}
     reported = {}
     for r in read(paths["official_country"]):
@@ -173,6 +175,20 @@ def build(snapshot, research, output):
         scopes[code] = packed(
             {"annual": years, "programs": list(activities[code].values()), "reconciliation": audit}
         )
+        directory = Path("artifacts/countries") / code
+        directory.mkdir(exist_ok=True,parents=True)
+        with (directory / "us_activity_disbursements.csv").open("w",encoding="utf-8",newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("iso3","fiscal_year","activity_id","activity","managing_agency","current_usd",
+                             "project_keys","source_locator","source_url"))
+            for p in sorted(activities[code].values(),key=lambda p:p["id"]):
+                field = "MCC Activity Project Number prefix" if p["id"].startswith("MCC:") else "Activity ID"
+                for year,amount in sorted(p["years"].items()):
+                    writer.writerow((code,year,p["id"],p["title"],p["agency"],amount," | ".join(p["keys"]),
+                                     field+" "+p["id"].removeprefix("MCC:"),ledger_url))
+            for year,row in sorted(audit.items()):
+                writer.writerow((code,year,"","Unidentified or withheld activities","",row["unidentified"],"",
+                                 "Recipient and fiscal year, balance outside named activities",ledger_url))
         totals[code] = sum(years.values()) if years else None
     payload = {
         "scopes": scopes,

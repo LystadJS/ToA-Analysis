@@ -65,6 +65,20 @@ def run(path):
             expect(node(selector)).to_contain_text(text)
 
         world_view(page)
+        node("#caseShortcut").select_option("MOZ")
+        contains("#traceClaims","USD 8,223,869")
+        contains("#traceClaims","62 minutes")
+        assert node('#traceClaims a[href*="mcc.gov"]').count()
+        node("#world").click()
+        node("#caseShortcut").select_option("UGA")
+        node("#tracePick").select_option("CHN|gcdf-36216")
+        contains("#traceClaims","440,106,274.2")
+        contains("#traceClaims","1,046.41 GWh")
+        node("#chinaTraceReview > summary").click()
+        node("#chinaTraceReview .trace-review > details").first.locator("summary").first.click()
+        contains("#chinaTraceReview","Post-completion host performance review found")
+        assert node('#chinaTraceReview a[href*="oag.go.ug"]').count()
+        node("#world").click()
         node("path[data-code=BRA]").first.click()
         contains("#countryName", "Brazil")
         node("#map").evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
@@ -258,6 +272,9 @@ def run(path):
         used = {r["source_id"] for table in ("program",) for r in exported[table]}
         review = exported["post_completion_review"]
         used.update(row["source_id"] for key in ("programs","searches","reports") for row in review[key])
+        china=exported["china_post_completion_review"]
+        used.update(row["source_id"] for key in ("programs","searches","reports") for row in china[key])
+        assert any(r["case_id"]=="hilton-splash" and r["kind"]=="Financing" for r in exported["project_evidence"])
         profile = exported["us_relationship_profile"]
         used.update(row["source_id"] for key in ("relationships","organizations") for row in profile[key])
         assert "goods" not in profile and "trade" not in profile and "context" not in exported
